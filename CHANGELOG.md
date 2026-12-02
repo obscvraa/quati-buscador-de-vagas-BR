@@ -36,4 +36,4 @@ Todas as mudanças relevantes deste projeto são registradas aqui. O formato seg
 - chaves, currículos, bancos, logs e dados pessoais continuam excluídos do Git.
 - pypdf atualizado para incluir os limites e a detecção de ciclos das correções de segurança 6.16.x.
 
-[0.3.0]: https://github.com/redp4w/quati-buscador-de-vagas-BR/releases/tag/v0.3.0
+[0.3.0]: https://github.com/obscvraa/quati-buscador-de-vagas-BR/releases/tag/v0.3.0

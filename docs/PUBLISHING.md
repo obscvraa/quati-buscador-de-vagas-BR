@@ -5,7 +5,7 @@ Esta lista documenta a preparação e a manutenção de uma versão pública.
 ## 1. Criar o repositório do Q.U.A.T.I.
 
 A publicação oficial usa o endereço
-<https://github.com/redp4w/quati-buscador-de-vagas-BR>. Um repositório novo
+<https://github.com/obscvraa/quati-buscador-de-vagas-BR>. Um repositório novo
 é preferível a transformar o JobHunterBR porque o nome do pacote, a navegação, o instalador, os
 dados locais e toda a identidade já pertencem ao Q.U.A.T.I. O repositório antigo pode ser arquivado
 depois que o ZIP da nova versão for testado; excluí-lo é opcional e remove também issues, ações e
