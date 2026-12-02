@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/redp4w/quati-buscador-de-vagas-BR/actions/workflows/quality.yml"><img src="https://img.shields.io/github/actions/workflow/status/redp4w/quati-buscador-de-vagas-BR/quality.yml?branch=main&amp;style=flat-square&amp;label=qualidade&amp;color=E0001B" alt="Status dos testes"></a>
+  <a href="https://github.com/obscvraa/quati-buscador-de-vagas-BR/actions/workflows/quality.yml"><img src="https://img.shields.io/github/actions/workflow/status/obscvraa/quati-buscador-de-vagas-BR/quality.yml?branch=main&amp;style=flat-square&amp;label=qualidade&amp;color=E0001B" alt="Status dos testes"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/c%C3%B3digo-MIT-D9041A?style=flat-square" alt="Código sob licença MIT"></a>
   <img src="https://img.shields.io/badge/Python-3.12%2B-171717?style=flat-square" alt="Python 3.12 ou superior">
   <img src="https://img.shields.io/badge/status-alpha-5B6068?style=flat-square" alt="Projeto em fase Alpha">
@@ -280,7 +280,7 @@ texto. Isso permite testar cada camada e trocar integrações sem acoplar todo o
 Você pode ajudar testando em outra profissão ou região, relatando mudanças nos portais, melhorando a
 documentação ou propondo um plugin. Use sempre dados sintéticos em issues, testes e capturas.
 
-[Abrir uma issue](https://github.com/redp4w/quati-buscador-de-vagas-BR/issues/new/choose) ·
+[Abrir uma issue](https://github.com/obscvraa/quati-buscador-de-vagas-BR/issues/new/choose) ·
 [Ler o guia de contribuição](CONTRIBUTING.md) ·
 [Relatar uma vulnerabilidade](SECURITY.md)
 

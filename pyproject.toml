@@ -49,10 +49,10 @@ dev = [
 quati = "quati.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/redp4w/quati-buscador-de-vagas-BR"
-Repository = "https://github.com/redp4w/quati-buscador-de-vagas-BR"
-Issues = "https://github.com/redp4w/quati-buscador-de-vagas-BR/issues"
-Documentation = "https://github.com/redp4w/quati-buscador-de-vagas-BR#readme"
+Homepage = "https://github.com/obscvraa/quati-buscador-de-vagas-BR"
+Repository = "https://github.com/obscvraa/quati-buscador-de-vagas-BR"
+Issues = "https://github.com/obscvraa/quati-buscador-de-vagas-BR/issues"
+Documentation = "https://github.com/obscvraa/quati-buscador-de-vagas-BR#readme"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/quati"]
