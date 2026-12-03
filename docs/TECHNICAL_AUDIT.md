@@ -35,7 +35,7 @@ de páginas públicas, termos, `robots.txt`, limites e estabilidade.
 | Playwright/Chromium | `core/browser/`, `resumes/` | página dinâmica e exportação em PDF |
 | Beautiful Soup | plugins | HTML e JSON-LD públicos |
 | pypdf e python-docx | `resumes/` | importar, validar e exportar documentos |
-| cryptography e keyring | `security.py` | cofres locais e chave do sistema |
+| cryptography | `security.py` | cofres cifrados e chave local opcional |
 | Pydantic | `config/` e modelos | validação e configuração tipada |
 | PyYAML | `config/job_sources.yml` | leitura segura do catálogo público de fontes |
 | httpx | `ai/providers.py`, `core/browser/` | módulos externos de texto e JSON público limitado |

@@ -1,74 +1,45 @@
 import json
+import os
 
 import pytest
 
 from quati.security import DeviceSecretStore, EncryptedJSONVault, validate_local_passphrase
 
 
-def test_device_secret_is_created_once_and_not_written_to_project(tmp_path) -> None:
-    storage: dict[tuple[str, str], str] = {}
-
-    def get_password(service: str, username: str) -> str | None:
-        return storage.get((service, username))
-
-    def set_password(service: str, username: str, password: str) -> None:
-        storage[(service, username)] = password
-
-    store = DeviceSecretStore(get_password, set_password, available=lambda: True)
-
-    first = store.get_or_create()
-    second = store.get_or_create()
-
-    assert first == second
-    assert len(first) >= 48
-    assert list(tmp_path.iterdir()) == []
+def test_device_secret_persists_locally(tmp_path) -> None:
+    path = tmp_path / "device.key"
+    first = DeviceSecretStore(path).get_or_create()
+    assert first == DeviceSecretStore(path).get_or_create()
+    assert len(first) == 64
+    assert path.read_text(encoding="ascii") == first
+    if os.name != "nt":
+        assert path.stat().st_mode & 0o777 == 0o600
 
 
-def test_device_secret_can_be_deleted_without_creating_another() -> None:
-    storage = {("QUATI/local-vault", "device-key"): "segredo"}
-
-    def get_password(service: str, username: str) -> str | None:
-        return storage.get((service, username))
-
-    def set_password(service: str, username: str, password: str) -> None:
-        storage[(service, username)] = password
-
-    def delete_password(service: str, username: str) -> None:
-        storage.pop((service, username), None)
-
-    store = DeviceSecretStore(
-        get_password,
-        set_password,
-        delete_password,
-        available=lambda: True,
-    )
-
+def test_device_secret_can_be_deleted_without_creating_another(tmp_path) -> None:
+    path = tmp_path / "device.key"
+    store = DeviceSecretStore(path)
+    store.get_or_create()
     store.delete()
+    store.delete()
+    assert not path.exists()
 
-    assert storage == {}
+
+def test_missing_device_secret_is_not_created_for_existing_vaults(tmp_path) -> None:
+    path = tmp_path / "device.key"
+    with pytest.raises(ValueError, match="chave local está ausente"):
+        DeviceSecretStore(path).get_or_create(create=False)
+    assert not path.exists()
 
 
-def test_legacy_device_secret_is_moved_and_removed() -> None:
-    storage = {("JobHunterBR/local-vault", "device-key"): "segredo-antigo"}
-
-    def get_password(service: str, username: str) -> str | None:
-        return storage.get((service, username))
-
-    def set_password(service: str, username: str, password: str) -> None:
-        storage[(service, username)] = password
-
-    def delete_password(service: str, username: str) -> None:
-        storage.pop((service, username), None)
-
-    store = DeviceSecretStore(
-        get_password,
-        set_password,
-        delete_password,
-        available=lambda: True,
-    )
-
-    assert store.get_or_create() == "segredo-antigo"
-    assert storage == {("QUATI/local-vault", "device-key"): "segredo-antigo"}
+def test_invalid_device_secret_is_not_overwritten(tmp_path) -> None:
+    path = tmp_path / "device.key"
+    path.write_bytes(b"invalid")
+    if os.name != "nt":
+        path.chmod(0o600)
+    with pytest.raises(ValueError, match="inválido"):
+        DeviceSecretStore(path).get_or_create()
+    assert path.read_bytes() == b"invalid"
 
 
 def test_new_vaults_use_versioned_argon2id_format(tmp_path) -> None:

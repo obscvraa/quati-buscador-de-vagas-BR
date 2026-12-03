@@ -18,7 +18,7 @@ pode abrir **Buscar vagas**, informar uma profissão e pesquisar sem cadastrar d
 
 Se quiser manter um perfil, escolha como protegê-lo:
 
-- deixe a senha local vazia para usar uma chave aleatória guardada pelo cofre do sistema;
+- deixe a senha local vazia para usar uma chave aleatória guardada em `data/device.key`;
 - ou informe uma senha local ao iniciar cada sessão; não há tamanho mínimo obrigatório.
 
 Para o uso no mesmo computador, deixar o campo vazio é a opção recomendada: não há senha para
@@ -64,6 +64,7 @@ Por padrão, os arquivos ficam em `data`, dentro da pasta em que o Q.U.A.T.I. fo
 | Arquivo | O que fica armazenado |
 |---|---|
 | `data/quati.sqlite3` | vagas públicas, URLs de coleta, execuções, histórico, alertas, candidaturas e buscas agendadas |
+| `data/device.key` | chave aleatória para acesso sem senha |
 | `data/candidate-profile.enc` | dados e preferências do Perfil |
 | `data/candidate-resumes.enc` | currículos originais e o texto extraído |
 | `data/ai-configuration.enc` | módulo de IA, autorizações e credenciais opcionais |
@@ -92,15 +93,14 @@ por substituição atômica. Assim, a cópia antiga não permanece como um segun
 
 Se você informar uma senha local, ela não é gravada: permanece somente na memória até **Bloquear
 dados** ou encerrar a sessão. Se deixar a senha vazia, o app cria uma chave aleatória e a guarda no
-cofre seguro da sua conta no sistema operacional. Nesse modo, um backup dos arquivos `.enc` pode
-depender da mesma conta e do mesmo cofre do sistema para ser aberto.
+arquivo local `data/device.key`. Nesse modo, um backup precisa incluir esse arquivo e protegê-lo.
+Quem tiver acesso tanto à chave quanto aos cofres poderá abri-los.
 
-Perder a senha ou a chave do sistema torna o conteúdo desses cofres irrecuperável. O projeto não
+Perder a senha ou a chave local torna o conteúdo desses cofres irrecuperável. O projeto não
 possui chave mestra nem serviço remoto de recuperação. **Esqueci a senha** remove os cofres privados
 e permite criar outros, sem apagar vagas públicas e histórico.
 
-Essa é a escolha mais segura para a versão local: cofre do sistema como padrão e nenhuma porta dos
-fundos. Uma recuperação que preservasse os dados exigiria outra arquitetura, com uma chave
+Uma senha própria oferece maior proteção contra acesso aos arquivos locais. Não há porta dos fundos. Uma recuperação que preservasse os dados exigiria outra arquitetura, com uma chave
 aleatória de dados protegida separadamente pela senha e por um código de recuperação. Isso só deve
 ser adicionado com migração de formato, tela de backup e testes próprios; perguntas secretas ou uma
 senha universal não são alternativas seguras.

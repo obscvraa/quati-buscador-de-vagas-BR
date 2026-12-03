@@ -39,6 +39,20 @@ def test_app_requests_password_once_and_opens_home(tmp_path, monkeypatch) -> Non
     _close_repository()
 
 
+def test_app_enters_without_password_or_system_keyring(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("QUATI_DB", str(tmp_path / "app.sqlite3"))
+    app = AppTest.from_file(ROOT / "app.py")
+    app.run(timeout=20)
+    next(button for button in app.button if button.label == "Entrar").click()
+    app.run(timeout=20)
+
+    assert not app.exception
+    assert app.session_state["local_session_started"]
+    assert (tmp_path / "device.key").is_file()
+    assert any(item.value == "Seu ponto de partida" for item in app.subheader)
+    _close_repository()
+
+
 def test_legacy_private_vault_is_rewritten_after_login(tmp_path, monkeypatch) -> None:
     database_path = tmp_path / "legacy-login.sqlite3"
     profile_path = tmp_path / "candidate-profile.enc"

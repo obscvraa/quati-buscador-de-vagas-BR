@@ -9,7 +9,7 @@
 | Beautiful Soup | leitura conservadora de HTML e JSON-LD público |
 | SQLite | vagas, histórico, alertas e agendamentos |
 | GeoNames/geonamescache | país e distância entre cidades sem geocodificação externa |
-| cryptography e keyring | cofres locais e chave protegida pelo sistema |
+| cryptography | cofres locais cifrados |
 | pypdf e python-docx | importação e exportação de currículos |
 
 Esses componentes são instalados pelo fluxo guiado e suas versões ficam registradas em `uv.lock`.

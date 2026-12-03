@@ -35,15 +35,18 @@ substitui o anterior de forma atômica. O leitor mantém compatibilidade com cof
 anteriores e os regrava imediatamente em Argon2id após uma abertura bem-sucedida.
 
 Se você usar uma senha, ela fica apenas na memória enquanto a sessão estiver aberta. Sem senha, o
-app cria uma chave aleatória e a guarda no cofre seguro da conta do sistema operacional. Não existe
+app cria uma chave aleatória em `data/device.key` (permissões 0600 no Linux). Quem tiver acesso
+à chave e aos arquivos cifrados poderá abri-los. Não existe
 chave mestra, cópia remota nem mecanismo de recuperação mantido pelo projeto.
 
 **Esqueci a senha** não decifra os dados: remove os quatro cofres privados e a chave local para
 permitir um novo perfil. O SQLite de vagas públicas e histórico é preservado. Esse desenho evita
 uma porta dos fundos; quem usa senha própria deve guardá-la num gerenciador de senhas.
 
-Um backup feito sem senha pode depender dos arquivos e do cofre da mesma conta do sistema. Um
-backup com senha depende da senha escolhida. Em ambos os casos, guarde a cópia em local privado.
+Um backup sem senha precisa incluir `device.key`; um backup com senha depende da senha escolhida.
+Proteja os arquivos e a chave com as permissões da sua conta. Em instalações anteriores que usavam
+um cofre do sistema, preserve os arquivos e migre a chave antes de atualizar. A aplicação não cria
+uma chave substituta quando já existem cofres privados e a chave está ausente.
 
 ## Navegador e portais
 

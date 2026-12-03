@@ -109,22 +109,23 @@ def vault_passphrase(vault_name: str) -> str:
 def start_local_session(
     primary_passphrase: str,
 ) -> None:
-    if primary_passphrase:
-        validate_local_passphrase(primary_passphrase)
-        primary = primary_passphrase
-        mode = "Senha da sessão"
-    else:
-        primary = DeviceSecretStore().get_or_create()
-        mode = "Cofre seguro do sistema"
-
-    configured = {name: primary for name in _VAULT_LABELS}
-
     vaults = {
         "profile": profile_vault(),
         "resumes": resume_vault(),
         "ai": ai_configuration_vault(),
         "sources": job_source_configuration_vault(),
     }
+    if primary_passphrase:
+        validate_local_passphrase(primary_passphrase)
+        primary = primary_passphrase
+        mode = "Senha da sessão"
+    else:
+        primary = DeviceSecretStore(database_path().parent / "device.key").get_or_create(
+            create=not any(vault.exists() for vault in vaults.values())
+        )
+        mode = "Sem senha — chave local"
+
+    configured = {name: primary for name in _VAULT_LABELS}
     loaded: dict[str, object] = {
         "profile": None,
         "resumes": [],
@@ -197,7 +198,7 @@ def request_app_shutdown() -> None:
 
 def reset_local_account(*, secret_store: DeviceSecretStore | None = None) -> None:
     """Apaga somente os arquivos locais conhecidos e fecha o banco antes da remoção."""
-    store = secret_store or DeviceSecretStore()
+    store = secret_store or DeviceSecretStore(database_path().parent / "device.key")
     store.delete()
 
     database = database_path()
@@ -224,7 +225,7 @@ def reset_local_account(*, secret_store: DeviceSecretStore | None = None) -> Non
 
 def reset_private_vaults(*, secret_store: DeviceSecretStore | None = None) -> None:
     """Recomeça os dados privados sem apagar vagas públicas nem histórico."""
-    store = secret_store or DeviceSecretStore()
+    store = secret_store or DeviceSecretStore(database_path().parent / "device.key")
     store.delete()
     data_directory = database_path().parent
     paths = (
@@ -354,7 +355,7 @@ def render_local_session_gate() -> bool:
             """
             <div class="quati-access-copy">
                 <strong>SENHA (OPCIONAL)</strong>
-                <small>Deixe vazio para usar o cofre seguro do Windows</small>
+                <small>Deixe vazio para entrar sem senha</small>
             </div>
             """
         )
@@ -368,7 +369,7 @@ def render_local_session_gate() -> bool:
                 placeholder="",
                 help="A senha própria fica apenas na memória enquanto o app está aberto.",
             )
-            st.caption("Guarde bem a senha, sem ela o perfil não pode ser recuperado")
+            st.caption("Se escolher uma senha, guarde-a para recuperar seu perfil.")
             submitted = st.form_submit_button(
                 "Entrar",
                 type="primary",

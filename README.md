@@ -81,7 +81,7 @@ contém nome de pessoa, empresa, credencial ou dado de busca real.
     </td>
   </tr>
   <tr>
-    <td align="center"><sub>Acesso local com senha opcional e cofre seguro do sistema.</sub></td>
+    <td align="center"><sub>Acesso local com senha opcional, sem gerenciador de credenciais.</sub></td>
     <td align="center"><sub>Pesquisa por cargo, local, nível, modalidade, PCD e portal.</sub></td>
   </tr>
 </table>
@@ -168,6 +168,7 @@ Por padrão, tudo fica dentro da pasta `data` da cópia extraída do projeto:
 | Arquivo | Conteúdo |
 |---|---|
 | `quati.sqlite3` | vagas públicas, coletas, histórico, alertas, candidaturas e buscas agendadas |
+| `device.key` | chave local aleatória para acesso sem senha |
 | `candidate-profile.enc` | Perfil profissional cifrado |
 | `candidate-resumes.enc` | currículos e texto extraído cifrados |
 | `ai-configuration.enc` | configuração e credenciais opcionais de IA cifradas |
@@ -181,11 +182,10 @@ Os arquivos `.enc` usam Fernet com chave derivada por Argon2id e salt aleatório
 PBKDF2-HMAC-SHA256 com 600.000 iterações continuam legíveis e são regravados em Argon2id assim que
 a senha correta abre a sessão. Com
 senha local, a senha fica somente na memória da sessão. Sem senha, o app cria uma chave aleatória e
-a guarda no cofre seguro da conta do sistema operacional.
+a guarda em `data/device.key`. Nesse modo, quem tiver acesso aos cofres e à chave poderá abri-los.
 
 Não existe senha mestra. Se uma senha própria for perdida, **Esqueci a senha** permite recomeçar
-Perfil, currículos e configurações cifradas, preservando as vagas públicas e o histórico. Para o uso
-comum, deixar o campo vazio e usar o cofre do Windows é a opção recomendada.
+Perfil, currículos e configurações cifradas, preservando as vagas públicas e o histórico. Para maior proteção, escolha uma senha própria.
 
 [Ver o fluxo completo, armazenamento e criptografia](docs/USER_GUIDE.md#fluxo-do-aplicativo)
 

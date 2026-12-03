@@ -10,7 +10,6 @@ os pacotes instalados pelo `uv`.
 | cryptography | Apache-2.0 ou BSD-3-Clause |
 | geonamescache | MIT; dados GeoNames sob CC BY 4.0 |
 | httpx | BSD-3-Clause |
-| keyring | MIT |
 | Loguru | MIT |
 | Playwright | Apache-2.0 |
 | Pydantic | MIT |

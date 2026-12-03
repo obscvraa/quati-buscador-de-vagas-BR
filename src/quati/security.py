@@ -4,17 +4,15 @@ import base64
 import json
 import os
 import secrets
+import stat
 import tempfile
-from collections.abc import Callable
 from pathlib import Path
 from threading import Lock
 
-import keyring
 from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-from keyring.errors import KeyringError
 
 _SALT_BYTES = 16
 _LEGACY_KDF_ITERATIONS = 600_000
@@ -23,10 +21,7 @@ _ARGON2_ITERATIONS = 3
 _ARGON2_LANES = 4
 _ARGON2_MEMORY_KIB = 64 * 1024
 _DEVICE_SECRET_LOCK = Lock()
-# Estes valores identificam o registro do keyring; não são credenciais.
-_DEVICE_KEYRING_SERVICE = "QUATI/local-vault"
-_LEGACY_KEYRING_SERVICE = "JobHunterBR/local-vault"
-_DEVICE_KEYRING_ACCOUNT = "device-key"
+_DEVICE_KEY_BYTES = 64
 
 
 def validate_local_passphrase(passphrase: str) -> None:
@@ -34,72 +29,69 @@ def validate_local_passphrase(passphrase: str) -> None:
         raise ValueError("Use uma senha local com até 1.024 caracteres.")
 
 
-def _keyring_available() -> bool:
-    return getattr(keyring.get_keyring(), "priority", 0) > 0
-
-
 class DeviceSecretStore:
-    """Chave aleatória guardada pelo cofre seguro do sistema operacional."""
+    """Chave local aleatória; não depende de um serviço de credenciais."""
 
-    def __init__(
-        self,
-        getter: Callable[[str, str], str | None] = keyring.get_password,
-        setter: Callable[[str, str, str], None] = keyring.set_password,
-        deleter: Callable[[str, str], None] = keyring.delete_password,
-        available: Callable[[], bool] = _keyring_available,
-    ) -> None:
-        self._getter = getter
-        self._setter = setter
-        self._deleter = deleter
-        self._available = available
+    def __init__(self, path: Path) -> None:
+        self.path = path
 
-    def get_or_create(self) -> str:
+    def _read(self) -> str:
+        if self.path.is_symlink():
+            raise ValueError("A chave local não pode ser um link.")
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        with os.fdopen(os.open(self.path, flags), "rb") as handle:
+            info = os.fstat(handle.fileno())
+            if not stat.S_ISREG(info.st_mode):
+                raise ValueError("Arquivo de chave local inválido.")
+            if os.name != "nt" and info.st_mode & 0o077:
+                raise ValueError("A chave local deve ter permissões 0600.")
+            data = handle.read(_DEVICE_KEY_BYTES + 1)
+        if len(data) != _DEVICE_KEY_BYTES or not all(
+            byte in b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+            for byte in data
+        ):
+            raise ValueError("Arquivo de chave local inválido.")
+        return data.decode("ascii")
+
+    def get_or_create(self, *, create: bool = True) -> str:
         try:
-            if not self._available():
-                raise ValueError("O cofre seguro do sistema operacional não está disponível.")
             with _DEVICE_SECRET_LOCK:
-                existing = self._getter(_DEVICE_KEYRING_SERVICE, _DEVICE_KEYRING_ACCOUNT)
-                if existing:
-                    return existing
-                legacy = self._getter(_LEGACY_KEYRING_SERVICE, _DEVICE_KEYRING_ACCOUNT)
-                if legacy:
-                    self._setter(_DEVICE_KEYRING_SERVICE, _DEVICE_KEYRING_ACCOUNT, legacy)
-                    if self._getter(_DEVICE_KEYRING_SERVICE, _DEVICE_KEYRING_ACCOUNT) != legacy:
-                        raise ValueError("Não foi possível migrar a chave do cofre do sistema.")
-                    self._deleter(_LEGACY_KEYRING_SERVICE, _DEVICE_KEYRING_ACCOUNT)
-                    if self._getter(_LEGACY_KEYRING_SERVICE, _DEVICE_KEYRING_ACCOUNT) is not None:
-                        raise ValueError("Não foi possível remover a chave antiga do sistema.")
-                    return legacy
-                generated = secrets.token_urlsafe(48)
-                self._setter(
-                    _DEVICE_KEYRING_SERVICE,
-                    _DEVICE_KEYRING_ACCOUNT,
-                    generated,
+                try:
+                    return self._read()
+                except FileNotFoundError:
+                    if not create:
+                        raise ValueError(
+                            "Existem cofres privados, mas a chave local está ausente. "
+                            "Informe a senha original ou migre a chave da versão anterior."
+                        ) from None
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                descriptor, name = tempfile.mkstemp(
+                    prefix=".device-key-", suffix=".tmp", dir=self.path.parent
                 )
-                stored = self._getter(_DEVICE_KEYRING_SERVICE, _DEVICE_KEYRING_ACCOUNT)
-                if stored != generated:
-                    raise ValueError("Não foi possível confirmar a chave no cofre do sistema.")
-                return generated
-        except KeyringError as exc:
-            raise ValueError(
-                "O cofre seguro do sistema operacional falhou. Use uma senha local."
-            ) from exc
+                temporary = Path(name)
+                try:
+                    with os.fdopen(descriptor, "wb") as handle:
+                        handle.write(secrets.token_urlsafe(48).encode("ascii"))
+                        handle.flush()
+                        os.fsync(handle.fileno())
+                    try:
+                        os.link(temporary, self.path)
+                    except FileExistsError:
+                        # Outro processo já publicou uma chave completa.
+                        pass
+                    return self._read()
+                finally:
+                    temporary.unlink(missing_ok=True)
+        except OSError as exc:
+            raise ValueError("Não foi possível acessar a chave local.") from exc
 
     def delete(self) -> None:
-        """Remove a chave local do sistema sem criar uma nova."""
+        """Remove a chave local sem criar outra."""
         try:
-            if not self._available():
-                return
             with _DEVICE_SECRET_LOCK:
-                for service in (_DEVICE_KEYRING_SERVICE, _LEGACY_KEYRING_SERVICE):
-                    existing = self._getter(service, _DEVICE_KEYRING_ACCOUNT)
-                    if existing is None:
-                        continue
-                    self._deleter(service, _DEVICE_KEYRING_ACCOUNT)
-                    if self._getter(service, _DEVICE_KEYRING_ACCOUNT) is not None:
-                        raise ValueError("Não foi possível remover a chave do cofre do sistema.")
-        except KeyringError as exc:
-            raise ValueError("Não foi possível limpar o cofre seguro do sistema.") from exc
+                self.path.unlink(missing_ok=True)
+        except OSError as exc:
+            raise ValueError("Não foi possível remover a chave local.") from exc
 
 
 class EncryptedJSONVault:
