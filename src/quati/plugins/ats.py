@@ -113,7 +113,7 @@ class GreenhouseAPIPlugin(JobPlugin):
                 location=location,
                 url=item.get("absolute_url"),
                 description=item.get("content", ""),
-                published_at=item.get("updated_at", ""),
+                published_at=item.get("first_published_at") or "",
                 url_hosts=self.allowed_hosts,
             )
             if job:

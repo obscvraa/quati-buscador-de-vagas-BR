@@ -1,6 +1,6 @@
 # Catálogo e auditoria de fontes
 
-Revisão: 20 de agosto de 2026.
+Revisão: 3 de dezembro de 2026.
 
 Este é o catálogo conhecido do projeto, não uma promessa de cobrir todos os sites existentes. Ele
 reúne portais brasileiros, agregadores e plataformas de recrutamento já citados ou avaliados. Uma
@@ -23,8 +23,6 @@ do navegador não são usados pelos coletores.
 |---|---|---|
 | [Adzuna](https://www.adzuna.com.br/) | [API oficial](https://developer.adzuna.com/overview) com `app_id` e `app_key` próprios | até 50 resultados por consulta; sem chave pública de teste |
 | [Gupy](https://portal.gupy.io/job-search/) | pesquisa e quadros públicos de empresas, sem conta | consulta limitada por cargo |
-| [LinkedIn](https://www.linkedin.com/jobs/) | anúncios públicos de emprego, sem sessão do candidato | consulta limitada e falha isolada |
-| [Indeed](https://br.indeed.com/) | anúncios públicos brasileiros, sem área autenticada | consulta limitada e experimental |
 | [Mindsight](https://mindsight.com.br/) | vagas públicas e posições de empresas parceiras | consulta limitada por cargo |
 | [Lato Jobs](https://www.latojobs.com/) | vagas públicas de tecnologia no Brasil | consulta limitada por cargo |
 | [Vagas.com](https://www.vagas.com.br/) | páginas públicas abertas do portal | consulta limitada por cargo |
@@ -32,6 +30,28 @@ do navegador não são usados pelos coletores.
 | [Empregando Brasil](https://empregandobrasil.com.br/) | HTML público; a rota `/api/search` bloqueada não é usada | até três páginas por consulta |
 | [Sólides Vagas](https://vagas.solides.com.br/vagas) | endpoint JSON público usado pela página oficial, sem conta | até três páginas de dez vagas por consulta |
 | [InHire](https://www.inhire.com.br/produto) | resposta JSON pública de empresas declaradas no YAML | uma consulta por empresa |
+
+## APIs remotas internacionais
+
+| Fonte | Interface | Limites locais |
+|---|---|---|
+| [Jobicy](https://jobicy.com/jobs) | API oficial de vagas públicas | três páginas por consulta e cache de uma hora |
+| [Remote OK](https://remoteok.com/) | feed JSON oficial com atribuição e link original | até 200 anúncios e cache de uma hora |
+
+Apenas regiões explicitamente globais, latino-americanas ou brasileiras são aceitas.
+Regiões restritas ou indefinidas não são apresentadas como elegíveis ao Brasil.
+
+## Diagnóstico de 3 de dezembro de 2026
+
+Consulta limitada por analista, antes dos filtros finais: Empregos.com.br (20),
+Empregando Brasil (36), Mindsight (60), Lato Jobs (27), InHire (72),
+Greenhouse (387), Lever (108), SmartRecruiters (144) e páginas Gupy (17).
+Gupy geral, Sólides e Vagas.com recusaram a consulta; Adzuna não tinha credenciais.
+Ashby, Recruitee, Workable e Workday não tinham empresas configuradas.
+Jobicy retornou 48 vagas elegíveis e três anúncios da amostra estavam ativos
+na API de status. O feed Remote OK retornou 100 anúncios, sete com região elegível.
+Os números não comprovam a disponibilidade individual de todos os anúncios.
+Portais restritos não foram raspados.
 
 ## Plataformas com API pública por empresa
 
@@ -66,6 +86,9 @@ até nova validação; o coletor não tenta descobrir identificadores ocultos.
 
 | Portal | Resultado da revisão |
 |---|---|
+| [LinkedIn](https://www.linkedin.com/jobs/) | Abre a pesquisa no navegador do usuário; não usa a API guest para coleta. |
+| [Indeed](https://br.indeed.com/) | Abre a pesquisa no navegador; coleta automática desativada. |
+| [Remotive](https://remotive.com/remote-jobs) e [We Work Remotely](https://weworkremotely.com/) | Abrem o portal original; não importam anúncios. |
 | [Jobbol](https://www.jobbol.com.br/) | O `robots.txt` aceita páginas de cargos, mas os [termos](https://www.jobbol.com.br/termos-uso) restringem reprodução e testes automatizados receberam HTTP 403. |
 | [ProgramaThor](https://programathor.com.br/jobs) | A página aceita filtros, mas as regras publicadas restringem robôs de coleta. |
 | [BNE](https://www.bne.com.br/) | Os termos não permitem ferramentas para coletar dados do site. |

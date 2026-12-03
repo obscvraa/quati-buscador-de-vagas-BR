@@ -775,6 +775,19 @@ class SQLiteJobRepository:
         return [JobRecord.from_row(row) for row in rows]
 
     @_serialized
+    def list_jobs_by_ids(self, job_ids: tuple[int, ...]) -> list[JobRecord]:
+        ids = tuple(dict.fromkeys(job_ids))
+        records: list[JobRecord] = []
+        for offset in range(0, len(ids), 400):
+            chunk = ids[offset:offset + 400]
+            rows = self._connection.execute(
+                "SELECT * FROM jobs WHERE id IN (SELECT value FROM json_each(?))",
+                (json.dumps(chunk),),
+            ).fetchall()
+            records.extend(JobRecord.from_row(row) for row in rows)
+        return records
+
+    @_serialized
     def get_job(self, job_id: int) -> JobRecord:
         row = self._connection.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
         if not row:

@@ -33,6 +33,23 @@ class JobPortal:
 
 JOB_PORTALS = (
     JobPortal(
+        "remoteok", "Remote OK", portal_endpoint("remoteok", "access_url"), "automatic",
+        "Feed oficial de vagas remotas; somente elegibilidade explícita para Brasil.",
+    ),
+    JobPortal(
+        "jobicy", "Jobicy", portal_endpoint("jobicy", "access_url"), "automatic",
+        "API oficial de vagas remotas, elegibilidade Brasil, América Latina ou global.",
+    ),
+    JobPortal(
+        "remotive", "Remotive", portal_endpoint("remotive", "access_url"), "assisted",
+        "Pesquisa internacional no navegador, sem coleta automática.",
+    ),
+    JobPortal(
+        "weworkremotely", "We Work Remotely",
+        portal_endpoint("weworkremotely", "access_url"), "assisted",
+        "Pesquisa internacional no navegador, sem coleta automática.",
+    ),
+    JobPortal(
         "gupy",
         "Gupy",
         portal_endpoint("gupy", "access_url"),
@@ -43,15 +60,15 @@ JOB_PORTALS = (
         "linkedin",
         "LinkedIn",
         portal_endpoint("linkedin", "access_url"),
-        "automatic",
-        "Consulta anúncios públicos de emprego do LinkedIn sem exigir login.",
+        "assisted",
+        "Pesquisa no navegador, com a sessão do usuário quando disponível.",
     ),
     JobPortal(
         "indeed",
         "Indeed",
         portal_endpoint("indeed", "access_url"),
-        "automatic",
-        "Consulta anúncios públicos de vagas brasileiras no Indeed.",
+        "assisted",
+        "Pesquisa no navegador, com a sessão do usuário quando disponível.",
     ),
     JobPortal(
         "mindsight",

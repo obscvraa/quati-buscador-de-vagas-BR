@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 
 from quati.core.browser.url_safety import validate_public_https_url
@@ -36,6 +36,62 @@ def clean_text(value: str | None, *, max_length: int = 10_000) -> str:
     )
     normalized = " ".join(normalized.split())
     return normalized[:max_length]
+
+
+def publication_datetime(value: str) -> datetime | None:
+    if not value:
+        return None
+    try:
+        result = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        match = re.search(r"(?<!\d)(\d{2}/\d{2}/\d{4})(?!\d)", value)
+        if not match:
+            return None
+        try:
+            result = datetime.strptime(match.group(1), "%d/%m/%Y")
+        except ValueError:
+            return None
+    return result.replace(tzinfo=UTC) if result.tzinfo is None else result.astimezone(UTC)
+
+
+def normalize_publication_date(value: str, *, now: datetime | None = None) -> str:
+    """Resolve datas relativas no momento da coleta, nunca ao ler histórico."""
+    raw = clean_text(value, max_length=100)
+    absolute = publication_datetime(raw)
+    if absolute:
+        return absolute.isoformat()
+    normalized = normalized_key(raw)
+    reference = now or datetime.now(UTC)
+    relative = re.fullmatch(
+        r"(?:publicad[ao] )?(?:ha )?(\d+) (minutos?|horas?|dias?|semanas?)",
+        normalized,
+    )
+    if relative:
+        amount = int(relative.group(1))
+        unit = relative.group(2)
+        if amount > 3650:
+            return ""
+        if unit.startswith("minuto"):
+            delta = timedelta(minutes=amount)
+        elif unit.startswith("hora"):
+            delta = timedelta(hours=amount)
+        elif unit.startswith("semana"):
+            delta = timedelta(weeks=amount)
+        else:
+            delta = timedelta(days=amount)
+        estimate = reference - delta
+        if unit.startswith(("dia", "semana")):
+            estimate = estimate.replace(hour=0, minute=0, second=0, microsecond=0)
+        else:
+            estimate = estimate.replace(second=0, microsecond=0)
+        return estimate.isoformat()
+    if normalized in {"hoje", "publicada hoje", "publicado hoje"}:
+        return reference.replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
+    if normalized in {"ontem", "publicada ontem", "publicado ontem"}:
+        return (reference - timedelta(days=1)).replace(
+            hour=0, minute=0, second=0, microsecond=0
+        ).isoformat()
+    return raw
 
 
 def safe_table_text(value: str | None, *, max_length: int = 10_000) -> str:

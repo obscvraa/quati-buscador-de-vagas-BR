@@ -26,7 +26,11 @@ st.caption(
 configuration = st.session_state.get("ai_configuration")
 if configuration is None:
     try:
-        configuration = AIConfiguration.from_settings(Settings())
+        configuration = (
+            AIConfiguration.from_settings(Settings())
+            if st.session_state.get("local_user_id", "default") == "default"
+            else AIConfiguration()
+        )
     except ValueError:
         configuration = AIConfiguration()
 

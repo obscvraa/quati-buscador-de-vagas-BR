@@ -16,7 +16,10 @@ enviar qualquer texto a um serviço externo, você precisa configurar o módulo 
 | `data/job-source-configuration.enc` | chaves opcionais de APIs de vagas |
 | `data/runtime.log` e `data/runtime-error.log` | diagnóstico local da inicialização |
 
-A pasta `data` é ignorada pelo Git.
+A pasta `data` é ignorada pelo Git. Novos usuários têm bancos e cofres separados em
+`data/users/<uuid>/`. O arquivo `user.json` guarda nome e preferência de navegador;
+`session-check.enc` verifica a senha escolhida. A separação é lógica, não substitui contas
+independentes do sistema operacional.
 
 Os campos de uma busca comum permanecem na memória da sessão. O SQLite registra as vagas públicas,
 as execuções e os endereços consultados; uma busca só vira configuração persistente quando é salva
@@ -35,11 +38,11 @@ substitui o anterior de forma atômica. O leitor mantém compatibilidade com cof
 anteriores e os regrava imediatamente em Argon2id após uma abertura bem-sucedida.
 
 Se você usar uma senha, ela fica apenas na memória enquanto a sessão estiver aberta. Sem senha, o
-app cria uma chave aleatória em `data/device.key` (permissões 0600 no Linux). Quem tiver acesso
+app cria uma chave aleatória em `device.key` no diretório do usuário (permissões 0600 no Linux). Quem tiver acesso
 à chave e aos arquivos cifrados poderá abri-los. Não existe
 chave mestra, cópia remota nem mecanismo de recuperação mantido pelo projeto.
 
-**Esqueci a senha** não decifra os dados: remove os quatro cofres privados e a chave local para
+**Esqueci a senha** não decifra os dados: remove os cofres privados, o verificador de sessão e a chave local para
 permitir um novo perfil. O SQLite de vagas públicas e histórico é preservado. Esse desenho evita
 uma porta dos fundos; quem usa senha própria deve guardá-la num gerenciador de senhas.
 
@@ -57,7 +60,7 @@ sessão ou cookie.
 A Adzuna exige credenciais da API. Elas ficam cifradas no cofre local, entram apenas na requisição
 à Adzuna e não são gravadas no histórico, no SQLite, no YAML ou nos logs.
 
-Ao aplicar, o Q.U.A.T.I. abre a URL original no navegador padrão. Você revisa e envia o formulário
+Ao aplicar, o Q.U.A.T.I. abre a URL original no navegador em que o aplicativo foi aberto. Você revisa e envia o formulário
 diretamente no portal.
 
 Na busca assistida, o app monta uma URL pública com os filtros aceitos pelo portal. Nenhum cookie

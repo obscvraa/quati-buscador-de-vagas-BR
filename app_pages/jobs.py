@@ -1,7 +1,7 @@
 import sqlite3
 from collections import defaultdict
 from contextlib import contextmanager
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import streamlit as st
@@ -14,7 +14,13 @@ from quati.ai import (
 )
 from quati.config import load_source_catalog
 from quati.core.browser import PlaywrightBrowser
-from quati.domain.job import normalized_key, safe_table_text, utc_now
+from quati.domain.job import (
+    job_dedupe_key,
+    normalized_key,
+    publication_datetime,
+    safe_table_text,
+    utc_now,
+)
 from quati.location import (
     BRAZILIAN_STATES,
     brazilian_cities,
@@ -32,7 +38,7 @@ from quati.services import (
     MultiSourceDiscovery,
     SearchRequest,
     job_is_pcd_eligible,
-    job_matches_search,
+    job_matches_result,
 )
 from quati.ui import (
     get_job_source_configuration,
@@ -68,7 +74,7 @@ RECENCY_LABELS = {
     "30d": "Últimos 30 dias",
     "any": "Qualquer data",
 }
-SEARCH_FORM_VERSION = 7
+SEARCH_FORM_VERSION = 8
 FREE_SEARCH = "Busca livre"
 PROFILE_SEARCH = "Compatíveis com o Perfil"
 PROFILE_COMPATIBILITY_FLOOR = 70
@@ -133,6 +139,8 @@ available_automatic_sources = [
     and source
     in {
         "adzuna",
+        "jobicy",
+        "remoteok",
         "solides",
         "empregos",
         "empregando_brasil",
@@ -362,15 +370,14 @@ if search:
                 external_links.append(source_label(source))
                 continue
             summary = grouped[source]
-            if summary["found"] > 0:
-                detail = f"{source_label(source)}: {summary['found']}"
-                if summary["failed"]:
-                    detail += f" ({summary['failed']} falha(s))"
-                details.append(detail)
-        st.session_state["job_results_filter"] = (
-            ""
-            if profile_mode
-            else (roles[0] if len(roles) == 1 else (keywords if not roles else ""))
+            detail = f"{source_label(source)}: {summary['found']}"
+            if summary["failed"]:
+                detail += f" ({summary['failed']} falha(s))"
+            details.append(detail)
+        st.session_state["job_results_filter"] = ""
+        st.session_state["last_search_job_ids"] = tuple(
+            job_id for item in result.sources if item.collection
+            for job_id in item.collection.job_ids
         )
         st.session_state["active_job_search_request"] = request
         st.session_state["active_job_search_mode"] = "profile" if profile_mode else "free"
@@ -461,10 +468,14 @@ results_panel.caption(
     f"{stats['unread_alerts']} alertas. O app arquiva vagas que não reaparecem por 60 dias."
 )
 
-all_jobs = repository.list_jobs(limit=500)
+all_jobs = repository.list_jobs(limit=500, deduplicate=False)
 active_search_request = st.session_state.get("active_job_search_request")
 if isinstance(active_search_request, SearchRequest):
-    all_jobs = [job for job in all_jobs if job_matches_search(job, active_search_request)]
+    all_jobs = repository.list_jobs_by_ids(st.session_state.get("last_search_job_ids", ()))
+    all_jobs = [
+        job for job in all_jobs
+        if job.status == "active" and job_matches_result(job, active_search_request)
+    ]
 ranked_by_id = {}
 if profile is not None:
     ranked = rank_jobs_for_profile(all_jobs, profile)
@@ -493,12 +504,17 @@ if isinstance(active_search_request, SearchRequest):
         else ""
     )
     results_panel.caption(f"Resultados da última busca: {scope}{match_note}.")
+    results_panel.caption(
+        "Filtros de data e senioridade excluem anúncios sem informação verificável. "
+        "O status do anúncio deve ser confirmado no portal original."
+    )
     if results_panel.button(
         "Mostrar todas as vagas armazenadas",
         icon=":material/database:",
         key="clear_active_job_search",
     ):
         st.session_state.pop("active_job_search_request", None)
+        st.session_state.pop("last_search_job_ids", None)
         st.session_state.pop("active_job_search_mode", None)
         st.session_state.pop("profile_compatibility_threshold", None)
         st.session_state["job_results_min_score"] = 0
@@ -510,7 +526,7 @@ text_query = filter_bar[0].text_input(
 )
 if text_query:
     results_panel.caption(
-        "A última busca preencheu este filtro. Limpe o campo para ver todas as vagas."
+        "Limpe o campo para ver todos os resultados da busca."
     )
 sort_mode = filter_bar[1].segmented_control(
     "Ordenar por",
@@ -592,7 +608,11 @@ for job in all_jobs:
     jobs.append(job)
 
 if sort_mode == "Mais recentes":
-    jobs.sort(key=lambda item: item.last_seen_at, reverse=True)
+    jobs.sort(
+        key=lambda item: publication_datetime(item.published_at)
+        or datetime.min.replace(tzinfo=UTC),
+        reverse=True,
+    )
 elif profile is not None:
     jobs.sort(
         key=lambda item: (ranked_by_id[item.id].compatibility_score, item.last_seen_at),
@@ -619,6 +639,11 @@ else:
         if not profile.target_levels:
             st.warning("Cadastre os níveis aceitos no Perfil para avaliar a senioridade.")
 
+# Deduplicar depois dos filtros preserva o anúncio da fonte escolhida.
+unique_jobs = {}
+for job in jobs:
+    unique_jobs.setdefault(job_dedupe_key(job.title, job.company, job.location), job)
+jobs = list(unique_jobs.values())
 rows = []
 for job in jobs:
     compatibility = ranked_by_id.get(job.id)
@@ -632,6 +657,11 @@ for job in jobs:
             "Compatibilidade": compatibility.compatibility_score if compatibility else None,
             "Empresa": safe_table_text(job.company),
             "Local": safe_table_text(job.location),
+            "Fonte": source_label(job.source),
+            "Publicação": (
+                date.strftime("%d/%m/%Y")
+                if (date := publication_datetime(job.published_at)) else "Não informada"
+            ),
         }
     )
 
@@ -690,6 +720,8 @@ event = results_panel.dataframe(
         "Vaga": st.column_config.TextColumn("Vaga", pinned=True, width="large"),
         "Empresa": st.column_config.TextColumn("Empresa", width="medium"),
         "Local": st.column_config.TextColumn("Local", width="medium"),
+        "Fonte": st.column_config.TextColumn("Fonte", width="small"),
+        "Publicação": st.column_config.TextColumn("Publicação", width="small"),
     },
 )
 selected_indices = event.selection.rows

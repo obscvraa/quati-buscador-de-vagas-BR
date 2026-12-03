@@ -13,13 +13,13 @@ from .ats import (
 )
 from .base import JobPlugin
 from .inhire import InHirePlugin
+from .jobicy import JobicyPlugin
+from .remoteok import RemoteOKPlugin
 from .structured import (
     EmpregandoBrasilPlugin,
     EmpregosPlugin,
     GupyPlugin,
-    IndeedPlugin,
     LatoJobsPlugin,
-    LinkedInPlugin,
     MindsightPlugin,
     SolidesPlugin,
     VagasComPlugin,
@@ -34,6 +34,8 @@ def build_plugins(
     plugins: list[JobPlugin] = [
         AdzunaPlugin(configuration.adzuna_app_id, configuration.adzuna_app_key),
         InHirePlugin(),
+        JobicyPlugin(),
+        RemoteOKPlugin(),
         GreenhouseAPIPlugin(),
         LeverAPIPlugin(),
         WorkdayPlugin(),
@@ -47,8 +49,6 @@ def build_plugins(
         MindsightPlugin(),
         LatoJobsPlugin(),
         GupyPlugin(),
-        LinkedInPlugin(),
-        IndeedPlugin(),
-        VagasComPlugin(),
+                VagasComPlugin(),
     ]
     return {plugin.name: plugin for plugin in plugins}

@@ -4,6 +4,15 @@ Todas as mudanças relevantes deste projeto são registradas aqui. O formato seg
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões usam
 [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [Não publicado]
+
+- remoção do Keyring, mantendo senha opcional e chave local;
+- usuários locais separados, seleção de Firefox/Edge e configuração inicial guiada;
+- integração das APIs Jobicy e Remote OK com elegibilidade geográfica explícita;
+- buscas assistidas de LinkedIn, Indeed, Remotive e We Work Remotely;
+- filtros finais, deduplicação e separação dos resultados da busca atual do histórico;
+- exibição de fonte, data de publicação e falhas de coleta.
+
 ## [0.3.0] — 2026-08-21
 
 ### Adicionado

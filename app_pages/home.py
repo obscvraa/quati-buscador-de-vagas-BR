@@ -2,7 +2,7 @@ import streamlit as st
 
 from quati.domain.job import safe_table_text
 from quati.ui import get_ai_settings, get_repository
-from quati.ui.context import render_flash
+from quati.ui.context import render_flash, render_initial_setup
 
 
 def assistant_label() -> str:
@@ -17,6 +17,7 @@ def assistant_label() -> str:
 
 repository = get_repository()
 render_flash()
+render_initial_setup()
 
 stats = repository.stats()
 resumes = st.session_state.get("resume_library") or []

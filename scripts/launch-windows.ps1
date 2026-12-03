@@ -1,7 +1,9 @@
 param(
     [ValidateRange(8500, 8599)]
     [int]$Port = 8501,
-    [switch]$SkipBrowser
+    [switch]$SkipBrowser,
+    [ValidateSet("default", "firefox", "edge", "")]
+    [string]$Browser = ""
 )
 
 Set-StrictMode -Version Latest
@@ -29,6 +31,61 @@ function Show-ErrorMessage {
         [System.Windows.Forms.MessageBoxButtons]::OK,
         [System.Windows.Forms.MessageBoxIcon]::Error
     ) | Out-Null
+}
+
+function Select-AppBrowser {
+    $dialog = New-Object System.Windows.Forms.Form
+    $dialog.Text = "Q.U.A.T.I. - Navegador"
+    $dialog.Width = 340
+    $dialog.Height = 155
+    $dialog.StartPosition = "CenterScreen"
+    $choice = New-Object System.Windows.Forms.ComboBox
+    $choice.DropDownStyle = "DropDownList"
+    $choice.Items.AddRange(@("Padrão do sistema", "Firefox", "Edge"))
+    $choice.SelectedIndex = 0
+    $choice.SetBounds(20, 15, 280, 28)
+    $dialog.Controls.Add($choice)
+    $ok = New-Object System.Windows.Forms.Button
+    $ok.Text = "Abrir"
+    $ok.DialogResult = [System.Windows.Forms.DialogResult]::OK
+    $ok.SetBounds(205, 55, 95, 30)
+    $dialog.Controls.Add($ok)
+    $dialog.AcceptButton = $ok
+    try {
+        if ($dialog.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) {
+            return ""
+        }
+        return @("default", "firefox", "edge")[$choice.SelectedIndex]
+    } finally {
+        $dialog.Dispose()
+    }
+}
+
+function Open-AppBrowser {
+    if ($Browser -eq "default") {
+        Start-Process $appUrl
+        return
+    }
+    $relativePath = if ($Browser -eq "firefox") {
+        "Mozilla Firefox\firefox.exe"
+    } else {
+        "Microsoft\Edge\Application\msedge.exe"
+    }
+    $roots = @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA)
+    foreach ($root in $roots) {
+        if ([string]::IsNullOrWhiteSpace($root)) { continue }
+        $candidate = Join-Path $root $relativePath
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+            Start-Process -FilePath $candidate -ArgumentList $appUrl
+            return
+        }
+    }
+    Show-ErrorMessage "Navegador escolhido não encontrado. Abra $appUrl manualmente."
+}
+
+if (-not $SkipBrowser -and $Browser -eq "") {
+    $Browser = Select-AppBrowser
+    if ($Browser -eq "") { exit 0 }
 }
 
 function Test-OwnProcess {
@@ -225,7 +282,7 @@ try {
     }
 
     if (-not $SkipBrowser) {
-        Start-Process $appUrl
+        Open-AppBrowser
     }
 
     if (-not $manageLifecycle) {

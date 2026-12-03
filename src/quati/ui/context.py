@@ -11,10 +11,11 @@ from quati.config import (
     JobSourceConfigurationVault,
     Settings,
 )
+from quati.local_users import BROWSERS, create_user, list_users, user_directory
 from quati.plugins import build_plugins
 from quati.profile import ProfileVault
 from quati.resumes import ResumeVault
-from quati.security import DeviceSecretStore, validate_local_passphrase
+from quati.security import DeviceSecretStore, EncryptedJSONVault, validate_local_passphrase
 from quati.storage import SQLiteJobRepository
 
 _VAULT_LABELS = {
@@ -25,7 +26,7 @@ _VAULT_LABELS = {
 }
 
 
-def database_path() -> Path:
+def base_database_path() -> Path:
     configured = os.environ.get("QUATI_DB") or os.environ.get("JOBHUNTER_DB")
     if configured:
         return Path(configured).resolve()
@@ -33,6 +34,37 @@ def database_path() -> Path:
     legacy = Path("data/jobhunterbr.sqlite3")
     # Mantém instalações existentes acessíveis; instalações novas usam o nome QUATI.
     return (legacy if legacy.exists() and not current.exists() else current).resolve()
+
+
+
+def database_path() -> Path:
+    base = base_database_path()
+    selected = st.session_state.get("local_user_id", "default")
+    return base if selected == "default" else (
+        user_directory(base.parent, selected) / "quati.sqlite3"
+    )
+
+
+def session_verifier() -> EncryptedJSONVault:
+    return EncryptedJSONVault(database_path().parent / "session-check.enc")
+
+
+def render_initial_setup() -> None:
+    pending = database_path().parent / "setup.pending"
+    if not pending.is_file():
+        return
+    with st.container(border=True):
+        st.subheader("Configuração inicial")
+        browser = st.session_state.get("local_user_browser", BROWSERS[0])
+        st.caption(f"Navegador preferido: {browser}. Abra o QUATI nesse navegador.")
+        st.write("Configure apenas o que precisar. Você pode voltar a estas opções depois.")
+        st.page_link("app_pages/profile.py", label="Preencher perfil ou importar PDF/DOCX")
+        st.page_link("app_pages/resumes.py", label="Adicionar currículo")
+        st.page_link("app_pages/ai_settings.py", label="Escolher IA, modelo e API")
+        st.page_link("app_pages/job_sources.py", label="Configurar Adzuna")
+        if st.button("Concluir ou pular configuração"):
+            pending.unlink(missing_ok=True)
+            st.rerun()
 
 
 @st.cache_resource
@@ -68,6 +100,8 @@ def get_job_source_configuration() -> JobSourceConfiguration:
     local = st.session_state.get("job_source_configuration")
     if isinstance(local, JobSourceConfiguration):
         return local
+    if st.session_state.get("local_user_id", "default") != "default":
+        return JobSourceConfiguration()
     settings = Settings()
     return JobSourceConfiguration(
         adzuna_app_id=(
@@ -81,7 +115,11 @@ def get_job_source_configuration() -> JobSourceConfiguration:
 
 def get_ai_settings() -> Settings:
     configuration = st.session_state.get("ai_configuration")
-    return configuration.to_settings() if configuration is not None else Settings()
+    if configuration is not None:
+        return configuration.to_settings()
+    if st.session_state.get("local_user_id", "default") != "default":
+        return Settings(ai_provider="none", _env_file=None)
+    return Settings()
 
 
 def initialize_session() -> None:
@@ -115,15 +153,19 @@ def start_local_session(
         "ai": ai_configuration_vault(),
         "sources": job_source_configuration_vault(),
     }
+    verifier = session_verifier()
     if primary_passphrase:
         validate_local_passphrase(primary_passphrase)
         primary = primary_passphrase
         mode = "Senha da sessão"
     else:
         primary = DeviceSecretStore(database_path().parent / "device.key").get_or_create(
-            create=not any(vault.exists() for vault in vaults.values())
+            create=not verifier.exists() and not any(vault.exists() for vault in vaults.values())
         )
         mode = "Sem senha — chave local"
+
+    if verifier.exists():
+        verifier.load(primary)
 
     configured = {name: primary for name in _VAULT_LABELS}
     loaded: dict[str, object] = {
@@ -143,6 +185,9 @@ def start_local_session(
             label = _VAULT_LABELS[name]
             raise ValueError(f"Não foi possível abrir {label}: {exc}") from exc
 
+    if not verifier.exists():
+        verifier.save({"version": 1}, primary)
+
     st.session_state["candidate_profile"] = loaded["profile"]
     st.session_state["resume_library"] = loaded["resumes"]
     st.session_state["ai_configuration"] = loaded["ai"]
@@ -155,33 +200,18 @@ def start_local_session(
 
 
 def end_local_session() -> None:
-    sensitive_prefixes = (
-        "profile_field_",
-        "profile_preference_",
-        "profile_import_file_",
-        "job_search_",
-        "ai_api_key_",
-        "source_api_",
-        "assistant_",
-    )
     for key in tuple(st.session_state):
-        if key.startswith(sensitive_prefixes):
-            st.session_state.pop(key, None)
-    st.session_state["candidate_profile"] = None
-    st.session_state["resume_library"] = None
-    st.session_state["application_bundle"] = None
-    st.session_state["ai_configuration"] = None
-    st.session_state["job_source_configuration"] = None
-    st.session_state["assistant_messages"] = []
-    st.session_state["vault_passphrases"] = {}
-    st.session_state["local_protection_mode"] = ""
-    st.session_state["local_session_started"] = False
+        st.session_state.pop(key, None)
+    initialize_session()
 
 
 def shutdown_request_path() -> Path:
     configured = os.environ.get("QUATI_SHUTDOWN_REQUEST")
-    path = Path(configured).resolve() if configured else database_path().parent / "shutdown.request"
-    allowed_directories = {database_path().parent, Path("data").resolve()}
+    path = (
+        Path(configured).resolve() if configured
+        else base_database_path().parent / "shutdown.request"
+    )
+    allowed_directories = {base_database_path().parent, Path("data").resolve()}
     if path.parent not in allowed_directories:
         raise ValueError("O pedido de encerramento não passou na validação de caminho.")
     return path
@@ -199,8 +229,6 @@ def request_app_shutdown() -> None:
 def reset_local_account(*, secret_store: DeviceSecretStore | None = None) -> None:
     """Apaga somente os arquivos locais conhecidos e fecha o banco antes da remoção."""
     store = secret_store or DeviceSecretStore(database_path().parent / "device.key")
-    store.delete()
-
     database = database_path()
     data_directory = database.parent
     paths = (
@@ -211,14 +239,16 @@ def reset_local_account(*, secret_store: DeviceSecretStore | None = None) -> Non
         data_directory / "candidate-resumes.enc",
         data_directory / "ai-configuration.enc",
         data_directory / "job-source-configuration.enc",
+        data_directory / "session-check.enc",
     )
-    if any(path.parent != data_directory for path in paths):
+    if any(path.parent != data_directory or path.is_symlink() for path in paths):
         raise ValueError("Os arquivos locais não passaram na validação de caminho.")
 
+    store.delete()
     try:
         get_repository().close()
     finally:
-        _repository.clear()
+        _repository.clear(str(database))
     for path in paths:
         path.unlink(missing_ok=True)
 
@@ -226,16 +256,17 @@ def reset_local_account(*, secret_store: DeviceSecretStore | None = None) -> Non
 def reset_private_vaults(*, secret_store: DeviceSecretStore | None = None) -> None:
     """Recomeça os dados privados sem apagar vagas públicas nem histórico."""
     store = secret_store or DeviceSecretStore(database_path().parent / "device.key")
-    store.delete()
     data_directory = database_path().parent
     paths = (
         data_directory / "candidate-profile.enc",
         data_directory / "candidate-resumes.enc",
         data_directory / "ai-configuration.enc",
         data_directory / "job-source-configuration.enc",
+        data_directory / "session-check.enc",
     )
     if any(path.parent != data_directory or path.is_symlink() for path in paths):
         raise ValueError("Os cofres locais não passaram na validação de caminho.")
+    store.delete()
     for path in paths:
         path.unlink(missing_ok=True)
     end_local_session()
@@ -245,6 +276,7 @@ def render_local_session_gate() -> bool:
     if st.session_state.get("local_session_started"):
         with st.sidebar:
             with st.container(key="session_controls", gap="xsmall"):
+                st.caption(st.session_state.get("local_user_name", "Usuário padrão"))
                 st.caption(st.session_state.get("local_protection_mode", "Sessão local"))
                 with st.container(
                     horizontal=True,
@@ -270,17 +302,11 @@ def render_local_session_gate() -> bool:
                             st.error(f"Não foi possível encerrar: {exc}")
         return True
 
-    existing = {
-        "profile": profile_vault().exists(),
-        "resumes": resume_vault().exists(),
-        "ai": ai_configuration_vault().exists(),
-        "sources": job_source_configuration_vault().exists(),
-    }
     asset_dir = Path(__file__).parents[1] / "assets"
     st.html(
         """
         <style>
-        [data-testid="stMain"] { overflow: hidden; }
+        [data-testid="stMain"] { overflow: auto; }
         [data-testid="stMainBlockContainer"] { padding: 0 !important; max-width: none; }
         .st-key-access_viewport {
             position: fixed;
@@ -289,7 +315,7 @@ def render_local_session_gate() -> bool:
             display: flex;
             align-items: center;
             justify-content: center;
-            overflow: hidden;
+            overflow: auto;
             padding: .75rem;
             background:
                 radial-gradient(circle at 50% 42%, rgba(255, 23, 56, .08), transparent 28rem),
@@ -351,6 +377,23 @@ def render_local_session_gate() -> bool:
         gap="xsmall",
     ):
         st.image(str(asset_dir / "quati-inicio-scan.gif"))
+        users = {user.id: user for user in list_users(base_database_path().parent)}
+        selected = st.selectbox(
+            "Usuário",
+            [*users, "new"],
+            format_func=lambda value: "Novo usuário" if value == "new" else users[value].name,
+        )
+        new_user = selected == "new"
+        st.session_state["local_user_id"] = "default" if new_user else selected
+        existing = {
+            "profile": profile_vault().exists(),
+            "resumes": resume_vault().exists(),
+            "ai": ai_configuration_vault().exists(),
+            "sources": job_source_configuration_vault().exists(),
+            "session": session_verifier().exists(),
+        } if not new_user else {}
+        if not new_user:
+            st.caption(f"Navegador preferido: {users[selected].browser}")
         st.html(
             """
             <div class="quati-access-copy">
@@ -362,6 +405,11 @@ def render_local_session_gate() -> bool:
         if st.session_state.pop("private_vaults_reset", False):
             st.success("Perfil privado redefinido. As vagas e o histórico foram preservados.")
         with st.form("local_session_start", clear_on_submit=True, border=False):
+            name = ""
+            browser = BROWSERS[0]
+            if new_user:
+                name = st.text_input("Nome do usuário", max_chars=100)
+                browser = st.selectbox("Navegador preferido", BROWSERS)
             primary = st.text_input(
                 "Senha",
                 type="password",
@@ -415,9 +463,18 @@ def render_local_session_gate() -> bool:
 
     if submitted:
         try:
+            if new_user:
+                if primary:
+                    validate_local_passphrase(primary)
+                user = create_user(base_database_path().parent, name, browser)
+            else:
+                user = users[selected]
+            st.session_state["local_user_id"] = user.id
+            st.session_state["local_user_name"] = user.name
+            st.session_state["local_user_browser"] = user.browser
             start_local_session(primary)
             st.rerun()
-        except ValueError as exc:
+        except (OSError, ValueError) as exc:
             st.error(str(exc))
             if not primary and any(existing.values()):
                 st.info("Se estes dados já existiam, informe a senha usada para protegê-los.")

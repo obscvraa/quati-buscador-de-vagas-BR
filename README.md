@@ -30,7 +30,7 @@
 
 ## O que é o Q.U.A.T.I.
 
-O Q.U.A.T.I. é uma central local e aberta para pesquisar vagas públicas brasileiras. Ele reúne fontes
+O Q.U.A.T.I. é uma central local e aberta para pesquisar vagas públicas brasileiras e remotas internacionais elegíveis ao Brasil. Ele reúne fontes
 compatíveis, ajuda a ordenar oportunidades pelo seu perfil e prepara currículos revisáveis. O envio
 da candidatura continua no portal original, sob sua decisão.
 
@@ -38,7 +38,7 @@ da candidatura continua no portal original, sob sua decisão.
   <tr>
     <td width="50%" valign="top">
       <h3>Busca em vários portais</h3>
-      <p>Consulta fontes públicas brasileiras, reúne os resultados e remove vagas duplicadas.</p>
+      <p>Consulta fontes públicas brasileiras e internacionais, reúne os resultados e remove vagas duplicadas.</p>
     </td>
     <td width="50%" valign="top">
       <h3>Compatibilidade explicada</h3>
@@ -101,8 +101,9 @@ contém nome de pessoa, empresa, credencial ou dado de busca real.
   <img src="docs/assets/workflow.svg" alt="Fluxo do Q.U.A.T.I.: perfil, busca, comparação, currículo e candidatura" width="100%">
 </p>
 
-1. **Crie seu perfil ou pesquise sem cadastro.** O perfil é opcional para a busca e necessário para
-   calcular a compatibilidade.
+1. **Escolha o usuário local ou crie outro.** Escolha o navegador no inicializador; o novo usuário
+   pode configurar senha, IA, Adzuna e currículo ou pular a configuração inicial. O perfil profissional
+   continua opcional para buscar vagas.
 2. **Escolha o modo.** Faça uma busca livre ou use o Perfil para procurar somente vagas com 70% ou
    mais de compatibilidade.
 3. **Compare as vagas.** A nota usa apenas os dados do perfil, e os detalhes mostram os sinais que
@@ -127,10 +128,11 @@ contém nome de pessoa, empresa, credencial ou dado de busca real.
 
 | Tipo de integração | Portais |
 |---|---|
-| **Busca automática geral** | Adzuna, Gupy, LinkedIn, Indeed, Mindsight, Lato Jobs, Vagas.com, Sólides, InHire, Empregos.com.br e Empregando Brasil |
+| **Busca automática geral** | Adzuna, Gupy, Mindsight, Lato Jobs, Vagas.com, Sólides, InHire, Empregos.com.br e Empregando Brasil |
 | **API pública por empresa** | Greenhouse, Lever, SmartRecruiters, Ashby, Recruitee e Workable |
 | **Página pública específica** | Workday |
-| **Busca assistida** | Jobbol, ProgramaThor e BNE |
+| **APIs remotas internacionais** | Jobicy e Remote OK (Brasil, América Latina ou global explícito) |
+| **Busca assistida** | LinkedIn, Indeed, Jobbol, ProgramaThor, BNE, Remotive e We Work Remotely |
 | **Abertura no navegador** | GeekHunter, Glassdoor, Catho e demais fontes catalogadas sem conector autorizado |
 
 Cada fonte passa por uma análise de páginas públicas, termos, `robots.txt`, limites e estabilidade.
@@ -163,7 +165,9 @@ demonstração.
 
 ### Onde os dados ficam
 
-Por padrão, tudo fica dentro da pasta `data` da cópia extraída do projeto:
+Por padrão, tudo fica dentro da pasta `data` da cópia extraída do projeto. O usuário padrão
+permanece nessa pasta; os novos usuários têm bancos e cofres separados em `data/users/<uuid>/`.
+Cada usuário tem sua própria senha opcional e preferência de navegador.
 
 | Arquivo | Conteúdo |
 |---|---|
@@ -182,7 +186,7 @@ Os arquivos `.enc` usam Fernet com chave derivada por Argon2id e salt aleatório
 PBKDF2-HMAC-SHA256 com 600.000 iterações continuam legíveis e são regravados em Argon2id assim que
 a senha correta abre a sessão. Com
 senha local, a senha fica somente na memória da sessão. Sem senha, o app cria uma chave aleatória e
-a guarda em `data/device.key`. Nesse modo, quem tiver acesso aos cofres e à chave poderá abri-los.
+a guarda em `device.key` no diretório do usuário. Nesse modo, quem tiver acesso aos cofres e à chave poderá abri-los.
 
 Não existe senha mestra. Se uma senha própria for perdida, **Esqueci a senha** permite recomeçar
 Perfil, currículos e configurações cifradas, preservando as vagas públicas e o histórico. Para maior proteção, escolha uma senha própria.
@@ -197,7 +201,7 @@ Perfil, currículos e configurações cifradas, preservando as vagas públicas e
 2. No Explorador de Arquivos, escolha **Extrair tudo**; não execute o app dentro do ZIP.
 3. Mova a pasta extraída para um local permanente, como `Documentos\QUATI`.
 4. Abra `iniciar.cmd` e confirme a instalação apresentada pelo Q.U.A.T.I.
-5. Aguarde a criação do ambiente e dos atalhos. O navegador abrirá ao terminar.
+5. Aguarde a criação do ambiente e dos atalhos. Escolha o navegador ao terminar.
 
 No primeiro uso, o próprio iniciador prepara uv, Python 3.12, as dependências registradas em
 `uv.lock` e o Chromium usado na coleta e na exportação de PDF. Depois, basta usar o mesmo arquivo

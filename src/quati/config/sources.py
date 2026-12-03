@@ -16,6 +16,10 @@ _MAX_CONFIG_BYTES = 128 * 1024
 _MAX_COMPANIES = 50
 _ID_RE = re.compile(r"^[a-z0-9_]{1,40}$")
 _PORTAL_HOSTS: dict[str, tuple[str, ...]] = {
+    "jobicy": ("jobicy.com",),
+    "remoteok": ("remoteok.com",),
+    "remotive": ("remotive.com",),
+    "weworkremotely": ("weworkremotely.com",),
     "gupy": ("gupy.io", "portal.gupy.io", "employability-portal.gupy.io"),
     "linkedin": ("linkedin.com", "www.linkedin.com"),
     "indeed": ("indeed.com", "br.indeed.com", "www.indeed.com"),

@@ -126,7 +126,7 @@ def run() -> None:
         str(asset_dir / "quati-menu-scan.gif"),
         size="large",
         icon_image=str(asset_dir / "quati-icon.png"),
-        link="https://github.com/redp4w/quati-buscador-de-vagas-BR",
+        link="https://github.com/obscvraa/quati-buscador-de-vagas-BR",
     )
     initialize_session()
     if not render_local_session_gate():

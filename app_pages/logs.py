@@ -1,8 +1,9 @@
 import os
 from datetime import datetime
-from pathlib import Path
 
 import streamlit as st
+
+from quati.ui.context import database_path
 
 st.header("Logs técnicos")
 st.caption(
@@ -11,7 +12,7 @@ st.caption(
 )
 
 # Log directory configuration
-log_dir = Path("logs")
+log_dir = database_path().parent / "logs"
 if not log_dir.exists():
     log_dir.mkdir(parents=True, exist_ok=True)
 

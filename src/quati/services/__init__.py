@@ -9,6 +9,7 @@ from .discovery import (
     build_company_targets,
     build_search_targets,
     job_is_pcd_eligible,
+    job_matches_result,
     job_matches_search,
     job_matches_search_terms,
 )
@@ -27,6 +28,7 @@ __all__ = [
     "build_company_targets",
     "build_search_targets",
     "job_is_pcd_eligible",
+    "job_matches_result",
     "job_matches_search",
     "job_matches_search_terms",
 ]

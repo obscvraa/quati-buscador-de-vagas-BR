@@ -13,6 +13,18 @@ servidor só encerra depois que a última for fechada.
 
 ## Primeiro acesso
 
+Escolha Firefox, Edge ou o navegador padrão no inicializador. No WSL, execute
+`bash scripts/launch-linux.sh firefox` ou `bash scripts/launch-linux.sh edge`.
+Links assistidos e candidaturas abrem no navegador em que o app está sendo usado, aproveitando
+a sessão normal desse navegador sem copiar cookies para o coletor.
+
+Na tela inicial, selecione um usuário existente ou **Novo usuário**. Informe o nome, a preferência
+de navegador e, opcionalmente, uma senha. A configuração inicial orienta o acesso às telas de IA,
+Adzuna, dados pessoais e currículo (PDF/DOCX ou preenchimento manual). É possível pular essa etapa.
+A preferência é exibida no app; escolha o navegador correspondente no inicializador.
+Cada usuário novo possui seu próprio banco, cofres e histórico em `data/users/<uuid>/`.
+O usuário padrão mantém os arquivos existentes.
+
 O perfil ajuda a calcular a compatibilidade e preencher os filtros, mas não é obrigatório. Você
 pode abrir **Buscar vagas**, informar uma profissão e pesquisar sem cadastrar dados pessoais.
 
@@ -21,8 +33,8 @@ Se quiser manter um perfil, escolha como protegê-lo:
 - deixe a senha local vazia para usar uma chave aleatória guardada em `data/device.key`;
 - ou informe uma senha local ao iniciar cada sessão; não há tamanho mínimo obrigatório.
 
-Para o uso no mesmo computador, deixar o campo vazio é a opção recomendada: não há senha para
-decorar, e a chave fica protegida pela conta do sistema. Se preferir uma senha própria, use uma senha
+Sem senha, a chave fica no diretório do usuário. Qualquer pessoa com acesso aos arquivos
+e à chave pode abrir os cofres. A senha própria oferece maior proteção. Se preferir uma senha própria, use uma senha
 forte e guarde-a num gerenciador: sem ela, o perfil não pode ser recuperado. O botão **Bloquear** remove da sessão as chaves, o Perfil e os
 documentos abertos.
 

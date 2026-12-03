@@ -145,6 +145,8 @@ def test_profile_and_jobs_pages_render_with_preferences(tmp_path, monkeypatch) -
         "Compatibilidade",
         "Empresa",
         "Local",
+        "Fonte",
+        "Publicação",
     ]
     frame = jobs_page.dataframe[-1].value
     senior_row = frame[frame["Vaga"].str.contains("sênior")].iloc[0]

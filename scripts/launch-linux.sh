@@ -20,7 +20,39 @@ notify_error() {
   fi
 }
 
+BROWSER_CHOICE="${1:-${QUATI_BROWSER:-}}"
+if [[ -z "$BROWSER_CHOICE" && -t 0 ]]; then
+  printf 'Navegador: [1] Padrão [2] Firefox [3] Edge\n'
+  read -r -p 'Escolha: ' BROWSER_CHOICE
+fi
+case "$BROWSER_CHOICE" in
+  2|firefox) BROWSER_CHOICE=firefox ;;
+  3|edge) BROWSER_CHOICE=edge ;;
+  1|default|"") BROWSER_CHOICE=default ;;
+  *) notify_error 'Escolha default, firefox ou edge.'; exit 1 ;;
+esac
+
 open_app() {
+  if [[ "$BROWSER_CHOICE" != default ]]; then
+    local candidate
+    local -a candidates
+    if [[ "$BROWSER_CHOICE" == firefox ]]; then
+      candidates=("/mnt/c/Program Files/Mozilla Firefox/firefox.exe"
+        "/mnt/c/Program Files (x86)/Mozilla Firefox/firefox.exe" firefox)
+    else
+      candidates=("/mnt/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
+        "/mnt/c/Program Files/Microsoft/Edge/Application/msedge.exe"
+        microsoft-edge microsoft-edge-stable)
+    fi
+    for candidate in "${candidates[@]}"; do
+      if command -v "$candidate" >/dev/null 2>&1 || [[ -x "$candidate" ]]; then
+        "$candidate" "$APP_URL" >/dev/null 2>&1 &
+        return
+      fi
+    done
+    notify_error "Navegador escolhido não encontrado. Abra $APP_URL manualmente."
+    return
+  fi
   if command -v xdg-open >/dev/null 2>&1; then
     xdg-open "$APP_URL" >/dev/null 2>&1 &
   elif command -v gio >/dev/null 2>&1; then

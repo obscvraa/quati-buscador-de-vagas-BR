@@ -4,6 +4,16 @@ version: 1
 # Para usar outro arquivo sem alterar o projeto, defina QUATI_SOURCES_FILE.
 # Segredos, tokens e cookies não devem ser colocados aqui.
 portals:
+  remoteok:
+    access_url: https://remoteok.com/
+    search_url: https://remoteok.com/api
+  jobicy:
+    access_url: https://jobicy.com/jobs
+    search_url: https://jobicy.com/api/jobs
+  remotive:
+    access_url: https://remotive.com/remote-jobs
+  weworkremotely:
+    access_url: https://weworkremotely.com/remote-jobs
   gupy:
     access_url: https://portal.gupy.io/job-search/
     search_url: https://employability-portal.gupy.io/api/v1/jobs

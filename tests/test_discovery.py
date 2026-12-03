@@ -45,7 +45,7 @@ def test_portal_catalog_and_discovery_registry_stay_aligned() -> None:
     assert set(SEARCHABLE_PORTAL_IDS) == set(SUPPORTED_SEARCH_SOURCES)
 
 
-def test_linkedin_builds_automatic_search_with_guest_api() -> None:
+def test_linkedin_builds_assisted_search_with_browser_session() -> None:
     request = SearchRequest(
         "Windows",
         "Sorocaba, SP",
@@ -56,8 +56,9 @@ def test_linkedin_builds_automatic_search_with_guest_api() -> None:
         recency="7d",
     )
 
-    targets = build_search_targets(request)
+    targets = build_assisted_search_targets(request)
     assert len(targets) == 2
+    assert build_search_targets(request) == ()
     first_query = parse_qs(urlsplit(targets[0].url).query)
     assert first_query == {
         "keywords": ["Analista de suporte Windows"],
@@ -67,7 +68,7 @@ def test_linkedin_builds_automatic_search_with_guest_api() -> None:
         "f_E": ["2,3"],
         "f_WT": ["3,2"],
     }
-    assert build_assisted_search_targets(request) == ()
+    assert urlsplit(targets[0].url).path == '/jobs/search/'
 
 
 def test_configured_company_pages_are_bounded_and_filtered() -> None:

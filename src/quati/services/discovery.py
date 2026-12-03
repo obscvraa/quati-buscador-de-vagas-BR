@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode
 
+from quati.ai.matching import detect_seniority
 from quati.config.sources import load_source_catalog, portal_endpoint
 from quati.core.browser.interface import Browser
 from quati.domain import JobInput, JobRecord, is_pcd_eligible_text
-from quati.domain.job import clean_text, normalized_key
+from quati.domain.job import clean_text, normalized_key, publication_datetime
 from quati.location import (
     brazilian_state_name,
     canonical_brazilian_location,
@@ -30,9 +32,9 @@ SUPPORTED_DISCOVERY_SOURCES = (
     "empregando_brasil",
     "solides",
     "gupy",
-    "linkedin",
-    "indeed",
     "vagas_com",
+    "jobicy",
+    "remoteok",
     "mindsight",
     "latojobs",
     "inhire",
@@ -45,6 +47,10 @@ SUPPORTED_DISCOVERY_SOURCES = (
 )
 SUPPORTED_PARTIAL_SOURCES: tuple[str, ...] = ()
 SUPPORTED_ASSISTED_SOURCES = (
+    "linkedin",
+    "indeed",
+    "remotive",
+    "weworkremotely",
     "jobbol",
     "programathor",
     "bne",
@@ -169,22 +175,32 @@ def build_search_targets(request: SearchRequest) -> tuple[SearchTarget, ...]:
         "empregando_brasil": _empregando_brasil_url,
         "solides": _solides_url,
         "gupy": _gupy_url,
-        "linkedin": _linkedin_url,
-        "indeed": _indeed_url,
         "vagas_com": _vagas_com_url,
         "mindsight": _mindsight_url,
         "latojobs": _latojobs_url,
     }
-    return tuple(
+    targets = tuple(
         SearchTarget(source, builders[source](request, query))
         for source in request.sources
         if source in builders
         for query in request.queries_for(source)
     )
+    if "jobicy" in request.sources:
+        url = portal_endpoint("jobicy", "search_url") + "?count=50&geo=brazil&order=newest"
+        targets += (SearchTarget("jobicy", url, apply_text_filter=True),)
+    if "remoteok" in request.sources:
+        targets += (SearchTarget(
+            "remoteok", portal_endpoint("remoteok", "search_url"), apply_text_filter=True
+        ),)
+    return targets
 
 
 def build_assisted_search_targets(request: SearchRequest) -> tuple[SearchTarget, ...]:
     builders = {
+        "linkedin": _linkedin_assisted_url,
+        "indeed": _indeed_url,
+        "remotive": _remotive_url,
+        "weworkremotely": _weworkremotely_url,
         "jobbol": _jobbol_url,
         "programathor": _programathor_url,
         "bne": _bne_url,
@@ -228,6 +244,7 @@ class MultiSourceDiscovery:
 
     def collect(self, request: SearchRequest, plugins: dict[str, JobPlugin]) -> DiscoveryResult:
         results: list[SourceDiscoveryResult] = []
+        fallbacks: dict[str, SearchTarget] = {}
         automatic_targets = (*build_search_targets(request), *build_company_targets(request))
         for target in automatic_targets:
             plugin = plugins.get(target.source)
@@ -240,13 +257,15 @@ class MultiSourceDiscovery:
                 collection = JobCollector(self.repository, self.browser).collect(
                     plugin,
                     target.url,
-                    job_filter=lambda job, target=target: (
-                        job_matches_search(job, request)
-                        and (not target.apply_text_filter or job_matches_search_terms(job, request))
-                    ),
+                    job_filter=lambda job: job_matches_result(job, request),
                 )
                 results.append(SourceDiscoveryResult(target.source, target.url, collection))
             except (RuntimeError, ValueError):
+                if target.source != "adzuna":
+                    fallbacks[target.source] = SearchTarget(
+                        target.source, portal_endpoint(target.source, "access_url"),
+                        label="abrir portal (coleta indisponível)",
+                    )
                 results.append(
                     SourceDiscoveryResult(
                         target.source,
@@ -254,7 +273,9 @@ class MultiSourceDiscovery:
                         error="A fonte recusou ou não expôs resultados públicos.",
                     )
                 )
-        return DiscoveryResult(tuple(results), build_assisted_search_targets(request))
+        return DiscoveryResult(
+            tuple(results), (*build_assisted_search_targets(request), *fallbacks.values())
+        )
 
 
 def _gupy_url(request: SearchRequest, query: str) -> str:
@@ -390,6 +411,23 @@ def _linkedin_url(request: SearchRequest, query: str) -> str:
     return f"{portal_endpoint('linkedin', 'search_url')}?{urlencode(parameters)}"
 
 
+def _linkedin_assisted_url(request: SearchRequest, query: str) -> str:
+    # O endereço de busca normal usa a sessão do navegador, não a API guest.
+    return _linkedin_url(request, query).replace(
+        "/jobs-guest/jobs/api/seeMoreJobPostings/search", "/jobs/search/"
+    )
+
+
+def _remotive_url(request: SearchRequest, query: str) -> str:
+    del request, query
+    return portal_endpoint("remotive", "access_url")
+
+
+def _weworkremotely_url(request: SearchRequest, query: str) -> str:
+    del request, query
+    return portal_endpoint("weworkremotely", "access_url")
+
+
 def _slug(value: str) -> str:
     slug = normalized_key(value).replace(" ", "-")[:160].strip("-")
     if not slug:
@@ -405,6 +443,13 @@ def job_matches_search(job: JobInput | JobRecord, request: SearchRequest) -> boo
     """Aplica um escopo uniforme quando o portal ignora parte dos filtros."""
     if request.pcd_only and not job_is_pcd_eligible(job):
         return False
+    if job.source in {"jobicy", "remoteok"}:
+        if job.location not in {"Remoto — Global", "Remoto — América Latina", "Remoto — Brasil"}:
+            return False
+        return (
+            request.remote_only or "Remoto" in request.work_modes
+            or (not request.location and not request.work_modes)
+        )
     if location_country(job.location) == "foreign":
         return False
 
@@ -443,6 +488,35 @@ def job_matches_search(job: JobInput | JobRecord, request: SearchRequest) -> boo
     if work_mode != "Não informado" and local_modes and work_mode not in local_modes:
         return False
     return _within_search_radius(job.location, request.location, request.max_distance_km)
+
+
+def job_matches_result(job: JobInput | JobRecord, request: SearchRequest) -> bool:
+    """Filtros locais, inclusive quando o portal ignora cargo, data ou senioridade."""
+    if job.source not in request.sources or not job_matches_search(job, request):
+        return False
+    if not job_matches_search_terms(job, request):
+        return False
+    if request.levels and detect_seniority(job) not in request.levels:
+        # O nível desconhecido não confirma a senioridade pedida.
+        if job.source != "jobicy":
+            return False
+        level_text = (
+            normalized_key(job.description.split(". ", 2)[1]) if ". " in job.description else ""
+        )
+        level_map = {"Júnior": ("junior", "entry level"), "Pleno": ("midweight",),
+                     "Sênior": ("senior", "director"), "Estágio": ("internship",)}
+        if not any(
+            label in level_text for level in request.levels for label in level_map[level]
+        ):
+            return False
+    if request.recency != "any":
+        published = publication_datetime(job.published_at)
+        if published is None:
+            return False
+        now = datetime.now(UTC)
+        if not now - timedelta(seconds=int(_RECENCY_SECONDS[request.recency])) <= published <= now:
+            return False
+    return True
 
 
 def job_is_pcd_eligible(job: JobInput | JobRecord) -> bool:
