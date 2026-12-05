@@ -164,7 +164,8 @@ substitui os termos do serviço.
 
 ## Ferramentas externas avaliadas
 
-- [JobSpy](https://github.com/speedyapply/JobSpy) não foi incorporado. A licença do código não
+- [JobSpy](https://github.com/speedyapply/JobSpy) não foi instalado como dependência; formatos de registros e partes do parser foram adaptados
+  para importação local. A licença do código não
   concede autorização para raspar LinkedIn, Indeed ou Glassdoor.
 - [Crawl4AI](https://github.com/unclecode/crawl4ai) não foi incorporado. Ele duplicaria a camada de
   navegador e adicionaria recursos de proxy e evasão fora do escopo.

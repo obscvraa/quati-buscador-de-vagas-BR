@@ -304,3 +304,6 @@ próprias licenças e atribuições em [avisos de terceiros](THIRD_PARTY_NOTICES
 </p>
 
 Revisão de coletores externos: [escopo, riscos e decisões](docs/EXTERNAL_COLLECTOR_REVIEW.md).
+
+O QUATI também aceita arquivos locais no formato JobSpy (CSV, JSON e JSONL) e HTML salvo
+de LinkedIn/Indeed, sem executar a biblioteca ou acessar sessões autenticadas.

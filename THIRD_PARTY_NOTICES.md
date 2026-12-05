@@ -34,8 +34,34 @@ terceiros dentro da distribuição do navegador. O repositório não inclui o bi
 Compatibilidade ou links para ferramentas externas não incorporam seu código nem alteram a licença
 do Q.U.A.T.I.
 
-JobSpy e Crawl4AI foram apenas avaliados e não são dependências. A leitura de vagas estruturadas
+Crawl4AI foi apenas avaliado. JobSpy não é dependência de execução; seus formatos, partes do parser e padrão de workers por fonte foram adaptados no QUATI. Consulte a licença abaixo. A leitura de vagas estruturadas
 segue o vocabulário público Schema.org `JobPosting`, sem incorporar código do Schema.org.
 
 Descrições e marcas dos portais pertencem a seus titulares. O aplicativo guarda vagas públicas no
 computador de quem fez a busca. Não redistribua bases coletadas nem logotipos de terceiros.
+
+## JobSpy (trechos adaptados)
+
+Fonte: https://github.com/speedyapply/JobSpy, commit c1be997b61d6acefec8328f5f56c968ceef7e28a.
+
+MIT License
+
+Copyright (c) 2023 Cullen Watson
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

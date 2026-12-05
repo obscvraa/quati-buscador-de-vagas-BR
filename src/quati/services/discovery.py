@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import re
-from collections import Counter
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode
@@ -278,50 +279,71 @@ class MultiSourceDiscovery:
         self.browser = browser
 
     def collect(self, request: SearchRequest, plugins: dict[str, JobPlugin]) -> DiscoveryResult:
-        results: list[SourceDiscoveryResult] = []
-        fallbacks: dict[str, SearchTarget] = {}
+        # Adapted from JobSpy's per-site worker pattern. Unlike its default executor,
+        # limit concurrency and serialize all requests for the same source.
         automatic_targets = build_search_targets(request)
         company_targets = build_company_targets(request)
-        unavailable: set[str] = set()
+        groups: dict[str, list[SearchTarget]] = defaultdict(list)
         for target in (*automatic_targets, *company_targets):
-            if target in automatic_targets and target.source in unavailable:
-                continue
-            plugin = plugins.get(target.source)
-            if plugin is None:
-                results.append(
-                    SourceDiscoveryResult(target.source, target.url, error="Fonte indisponível.")
-                )
-                continue
-            try:
-                collection = JobCollector(self.repository, self.browser).collect(
-                    plugin,
-                    target.url,
-                    rejection_reason=lambda job: job_rejection_reason(job, request),
-                )
-                results.append(SourceDiscoveryResult(target.source, target.url, collection))
-            except (RuntimeError, ValueError) as exc:
-                if target in automatic_targets and (
-                    "HTTP 403" in str(exc) or "HTTP 429" in str(exc)
-                    or "HTTP 401" in str(exc)
-                ):
-                    unavailable.add(target.source)
-                if target.source != "adzuna":
-                    fallbacks[target.source] = SearchTarget(
-                        target.source, portal_endpoint(target.source, "access_url"),
-                        label="abrir portal (coleta indisponível)",
+            groups[target.source].append(target)
+        if not groups:
+            return DiscoveryResult((), build_assisted_search_targets(request))
+
+        def collect_source(
+            targets: list[SearchTarget],
+        ) -> tuple[list[SourceDiscoveryResult], dict[str, SearchTarget]]:
+            results: list[SourceDiscoveryResult] = []
+            fallbacks: dict[str, SearchTarget] = {}
+            unavailable = False
+            for target in targets:
+                if target in automatic_targets and unavailable:
+                    continue
+                plugin = plugins.get(target.source)
+                if plugin is None:
+                    results.append(
+                        SourceDiscoveryResult(
+                            target.source, target.url, error="Fonte indisponível."
+                        )
                     )
-                results.append(
-                    SourceDiscoveryResult(
-                        target.source,
+                    continue
+                try:
+                    collection = JobCollector(self.repository, self.browser).collect(
+                        plugin,
                         target.url,
-                        error=(
-                            str(exc) if re.fullmatch(
-                                r"A fonte pública recusou a (?:consulta|coleta) \(HTTP \d{3}\)\.",
-                                str(exc),
-                            ) else "A fonte recusou ou não expôs resultados públicos."
-                        ),
+                        rejection_reason=lambda job: job_rejection_reason(job, request),
                     )
-                )
+                    results.append(SourceDiscoveryResult(target.source, target.url, collection))
+                except (RuntimeError, ValueError) as exc:
+                    if target in automatic_targets and any(
+                        code in str(exc) for code in ("HTTP 403", "HTTP 429", "HTTP 401")
+                    ):
+                        unavailable = True
+                    if target.source != "adzuna":
+                        fallbacks[target.source] = SearchTarget(
+                            target.source, portal_endpoint(target.source, "access_url"),
+                            label="abrir portal (coleta indisponível)",
+                        )
+                    results.append(
+                        SourceDiscoveryResult(
+                            target.source,
+                            target.url,
+                            error=(
+                                str(exc) if re.fullmatch(
+                                    r"A fonte pública recusou a (?:consulta|coleta) "
+                                    r"\(HTTP \d{3}\)\.",
+                                    str(exc),
+                                ) else "A fonte recusou ou não expôs resultados públicos."
+                            ),
+                        )
+                    )
+            return results, fallbacks
+
+        results: list[SourceDiscoveryResult] = []
+        fallbacks: dict[str, SearchTarget] = {}
+        with ThreadPoolExecutor(max_workers=min(3, len(groups))) as executor:
+            for batch, links in executor.map(collect_source, groups.values()):
+                results.extend(batch)
+                fallbacks.update(links)
         return DiscoveryResult(
             tuple(results), (*build_assisted_search_targets(request), *fallbacks.values())
         )

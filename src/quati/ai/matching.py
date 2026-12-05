@@ -240,6 +240,16 @@ def detect_seniority(job: JobRecord) -> str:
         r"\bnivel\s+iii\b", title
     ):
         return "Sênior"
+    declared = re.match(r"^Nível declarado no registro: ([^.]+)\.", job.description)
+    if declared:
+        level = normalized_key(declared.group(1))
+        levels = {
+            "entry level": "Júnior", "junior": "Júnior", "pleno": "Pleno",
+            "mid level": "Pleno", "senior": "Sênior", "internship": "Estágio",
+            "estagio": "Estágio",
+        }
+        if level in levels:
+            return levels[level]
     if job.source in {"jobicy", "himalayas"}:
         # These official API adapters prepend source-declared level, not inferred prose.
         match = re.match(r"^Elegibilidade declarada: .*?\. Nível: ([^.]*?)\.", job.description)

@@ -302,3 +302,21 @@ anúncios. **Acompanhamento → Logs técnicos** contém somente mensagens de di
 
 Encerre o aplicativo e copie a pasta `data` para um local privado. Esse backup contém dados
 pessoais: não o envie ao GitHub, por e-mail ou para uma pasta compartilhada sem proteção.
+
+## Importar anúncios no formato JobSpy
+
+Em Buscar vagas, abra **Importar anúncios (formato JobSpy)** e selecione CSV, JSON ou
+JSONL contendo os campos de anúncio exportados, ou HTML previamente salvo e obtido com
+autorização (LinkedIn ou Indeed). Para HTML, escolha a origem. O limite é de 8 MB e 5.000
+registros. O app não executa scripts, não faz requisições a partir do arquivo e não coleta
+cookies ou dados de conta. Campos de contato, logotipos e URLs de redirecionamento não
+são importados. A origem do salário, se fornecida, é preservada na descrição.
+
+O resultado passa pelos filtros normais do QUATI e mantém o link do anúncio original.
+Importação não significa coleta online nem confirmação de disponibilidade da vaga.
+O suporte ao HTML depende de seu layout. No Google Jobs, são aceitos links de anúncios
+nos domínios de portais reconhecidos, não links genéricos de pesquisa.
+
+A coleta automática das fontes já autorizadas usa até três workers, um grupo por fonte,
+com consultas sequenciais dentro de cada grupo. Recusas HTTP 401/403/429 interrompem
+as variações automáticas daquela fonte; a busca não tenta contornar o bloqueio.

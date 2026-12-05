@@ -6,6 +6,10 @@ Todas as mudanças relevantes deste projeto são registradas aqui. O formato seg
 
 ## [Não publicado]
 
+- importação local nativa de registros JobSpy (CSV, JSON, JSONL) e HTML salvo de LinkedIn/Indeed;
+- normalização de IDs, links, modalidades, senioridade e remuneração declarada, sem dependências novas.
+- coleta automática concorrente por fonte, com até três workers e consultas sequenciais por fonte.
+
 - integração do MCP oficial Gupy e listagem pública alternativa;
 - recuperação do conector Sólides pelo endpoint público do portal;
 - novo conector Remotar e revisão de seis repositórios externos (cinco acessíveis);

@@ -37,6 +37,8 @@ from quati.services import (
     job_is_pcd_eligible,
 )
 from quati.services.discovery import job_matches_search, job_role_match
+from quati.services.jobspy_html import parse_saved_html
+from quati.services.jobspy_records import MAX_BYTES, parse_records, store_records
 from quati.ui import (
     get_job_source_configuration,
     get_plugins,
@@ -63,7 +65,8 @@ page_layout = st.container(horizontal=True, gap="large")
 filters_panel = page_layout.container(width=400)
 results_panel = page_layout.container(width="stretch")
 
-SOURCE_LABELS = {portal_id: PORTALS_BY_ID[portal_id].label for portal_id in SEARCHABLE_PORTAL_IDS}
+SOURCE_LABELS = {portal_id: portal.label for portal_id, portal in PORTALS_BY_ID.items()}
+SOURCE_LABELS.update({"zip_recruiter": "ZipRecruiter", "google": "Google Jobs", "seek": "SEEK"})
 STATE_LABELS = dict(BRAZILIAN_STATES)
 RECENCY_LABELS = {
     "24h": "Últimas 24 horas",
@@ -287,6 +290,7 @@ if search:
             job_id for item in result.sources if item.collection
             for job_id in item.collection.job_ids
         ))
+        st.session_state.pop("last_import_job_ids", None)
         st.session_state["active_job_search_request"] = request
         st.session_state["active_job_search_mode"] = "profile" if profile_mode else "free"
         st.session_state.pop("profile_compatibility_threshold", None)
@@ -371,11 +375,59 @@ with filters_panel.expander("Coletar uma URL específica", icon=":material/link:
                 f"{result.inserted} novas; {result.updated} atualizadas; {result.found} total."
             )
             st.session_state.pop("active_job_search_request", None)
+            st.session_state.pop("last_import_job_ids", None)
             st.session_state.pop("active_job_search_mode", None)
             st.session_state.pop("profile_compatibility_threshold", None)
             st.rerun()
         except (RuntimeError, ValueError) as exc:
             st.error(str(exc))
+
+with filters_panel.expander("Importar anúncios (formato JobSpy)"):
+    st.caption(
+        "Importe arquivos obtidos com autorização. O QUATI não executa código externo, "
+        "não abre páginas nem consulta suas sessões durante a importação."
+    )
+    with st.form("jobspy_records_import", border=False):
+        upload = st.file_uploader(
+            "Arquivo de anúncios", type=["csv", "json", "jsonl", "html"], max_upload_size=8,
+        )
+        html_site = st.selectbox("Origem se HTML", ("linkedin", "indeed"), format_func=source_label)
+        import_requested = st.form_submit_button("Importar anúncios")
+    if import_requested:
+        if upload is None:
+            st.warning("Selecione um arquivo de anúncios.")
+        elif upload.size > MAX_BYTES:
+            st.error("Arquivo excede 8 MB.")
+        else:
+            try:
+                kind = Path(upload.name).suffix.lower().lstrip(".")
+                parsed = (
+                    parse_saved_html(upload.getvalue(), html_site) if kind == "html"
+                    else parse_records(upload.getvalue(), kind)
+                )
+                if not parsed.jobs:
+                    st.warning("Nenhum anúncio válido encontrado no arquivo.")
+                else:
+                    ids = store_records(repository, parsed)
+                    st.session_state.pop("active_job_search_request", None)
+                    st.session_state.pop("last_search_job_ids", None)
+                    st.session_state.pop("active_job_search_mode", None)
+                    st.session_state.pop("assisted_search_targets", None)
+                    st.session_state["last_import_job_ids"] = ids
+                    for key in (
+                        "job_results_filter", "job_results_min_score", "result_company",
+                        "result_location", "result_state", "result_city", "result_recency",
+                        "result_sources", "result_levels", "result_modes", "result_pcd",
+                        "result_active", "result_missing_date", "result_radius",
+                    ):
+                        st.session_state.pop(key, None)
+                    flash(
+                        f"{len(ids)} anúncios importados; {parsed.rejected} inválidos; "
+                        f"{parsed.duplicates} duplicados no arquivo."
+                    )
+                    st.rerun()
+            except (ValueError, sqlite3.Error) as exc:
+                st.error(str(exc))
 
 stats = repository.stats()
 results_panel.caption(
@@ -387,6 +439,8 @@ all_jobs = repository.list_jobs(limit=500, deduplicate=False)
 active_search_request = st.session_state.get("active_job_search_request")
 if isinstance(active_search_request, SearchRequest):
     all_jobs = repository.list_jobs_by_ids(st.session_state.get("last_search_job_ids", ()))
+elif "last_import_job_ids" in st.session_state:
+    all_jobs = repository.list_jobs_by_ids(st.session_state["last_import_job_ids"])
 
 ranked_by_id = {}
 if profile is not None:
@@ -396,6 +450,11 @@ if profile is not None:
 
 available_sources = sorted({job.source for job in all_jobs})
 results_panel.subheader("Resultados")
+if "last_import_job_ids" in st.session_state:
+    results_panel.caption(f"Última importação: {len(all_jobs)} anúncios.")
+    if results_panel.button("Mostrar todas as vagas armazenadas", key="clear_import"):
+        st.session_state.pop("last_import_job_ids", None)
+        st.rerun()
 if isinstance(active_search_request, SearchRequest):
     searched = ", ".join(active_search_request.roles) or active_search_request.keywords
     results_panel.caption(

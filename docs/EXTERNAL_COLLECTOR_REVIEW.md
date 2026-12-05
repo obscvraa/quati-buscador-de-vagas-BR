@@ -8,7 +8,7 @@ nem certificação de ausência de malware.
 
 | Repositório | Commit analisado | Decisão |
 |---|---|---|
-| speedyapply/JobSpy | c1be997b61d6acefec8328f5f56c968ceef7e28a | MIT; scraping, proxy rotativo e impersonação TLS; não instalar no processo do QUATI |
+| speedyapply/JobSpy | c1be997b61d6acefec8328f5f56c968ceef7e28a | MIT; scraping, proxy rotativo e impersonação TLS; não instalar a biblioteca; reaproveitamento seletivo dos parsers e formatos |
 | isramedeiros/find-jobs | 164c480f5d15fb424a5bd81e3c9159ee95b0667e | sem licença explícita; fluxo Telegram e daemon excluídos; implementar interface Remotar de forma independente |
 | gupy-io/gupy-skills-candidato | ce295bd1b46887d9f3a881fdb6e083583953cfe8 | MCP oficial somente leitura; usar protocolo diretamente sem copiar skills ou enviar perfil |
 | PedroBLS/gupy-search | f5a2d0e3c71c60d8549c163fbe54f865a2e74b09 | MIT; CLI sem dependência runtime; usar endpoint público em Python sem executar Bun |
@@ -19,7 +19,8 @@ Os padrões revisados não indicaram um payload malicioso evidente nos trechos i
 JobSpy tem dependências adicionais e utiliza mecanismos de proxy/impersonação, inclusive
 uma chave presente no código da interface Indeed. Isso não comprova malware, mas não é
 necessário ao novo fluxo. LinkedIn e Indeed permanecem assistidos, sem coletar cookies ou
-contornar bloqueios. O importador CSV JobSpy não foi integrado nesta alteração.
+contornar bloqueios. O importador não foi integrado nesta alteração original. Posteriormente, os formatos
+CSV, JSON, JSONL e HTML salvo foram adaptados localmente, sem executar JobSpy.
 
 ## Integrações locais
 
