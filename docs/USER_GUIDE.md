@@ -46,18 +46,17 @@ públicas e histórico no SQLite são preservados.
 
 ## Filtros e diagnóstico da busca
 
-Selecionar todas as modalidades significa não restringir por modalidade. Na busca livre,
-a opção **Incluir vagas sem nível ou modalidade informados** vem marcada. Um nível
-explicitamente incompatível continua sendo excluído. A busca somente remota não presume
-que uma modalidade desconhecida seja remota.
+A coleta busca cargos e variações conhecidas no título ou na descrição. Nível, modalidade,
+localização, período, PCD e compatibilidade não eliminam anúncios durante a coleta.
+Os filtros da tabela são opcionais, podem ser alterados sem consultar novamente os portais
+e começam sem restrições em uma nova pesquisa. **Limpar filtros** restaura os resultados.
 
-O período considera a publicação ou a última atualização declarada pela fonte; a tabela
-diferencia as duas. Se desejar manter anúncios sem data verificável, marque
-**Incluir vagas sem data da fonte**. Não são inventadas datas nem níveis.
+A coluna **Correspondência** distingue título de descrição; a ordenação por relevância
+prioriza títulos. O período da tabela considera a publicação ou última atualização declarada.
+Dados ausentes não são inventados. Anúncios expirados segundo a fonte são excluídos.
 
-Em **Diagnóstico da última busca**, consulte anúncios coletados, aprovados, falhas e motivos
-de descarte. O histórico guarda os mesmos dados para buscas novas. Anúncios vindos de uma
-API ou página pública ainda podem expirar antes de o usuário abrir o link.
+Em **Diagnóstico da última busca**, consulte as ocorrências por consulta, falhas e descartes
+por cargo. Um anúncio que aparece em várias consultas conta uma vez na lista de IDs.
 
 ## Fluxo do aplicativo
 
@@ -66,17 +65,14 @@ flowchart TD
     A[Baixar e extrair o projeto] --> B[iniciar.cmd ou atalho Q.U.A.T.I.]
     B --> C[Iniciar sessão local]
     C --> D{Modo de busca}
-    D -->|Busca livre| E[Definir cargos e filtros]
-    D -->|Compatíveis com o Perfil| F[Validar cargos, níveis, competências, modalidade e local]
+    D -->|Busca livre| E[Definir cargos]
+    D -->|Cargos do Perfil| F[Usar cargos cadastrados]
     F --> G[Consultar cada cargo do Perfil separadamente]
     E --> G
-    G --> H[Descartar vagas fora dos filtros]
+    G --> H[Conferir cargo e variações no título ou descrição]
     H --> I[Salvar vagas e histórico no SQLite local]
     I --> J[Calcular compatibilidade localmente]
-    J --> K{Busca por Perfil?}
-    K -->|Sim| L[Manter somente notas de 70% ou mais]
-    K -->|Não| M[Exibir e ordenar os resultados]
-    L --> M
+    J --> M[Exibir, ordenar e filtrar os resultados]
     M --> N[Selecionar uma vaga]
     N --> O[Preparar e revisar o currículo]
     O --> P[Baixar HTML, PDF ou DOCX]
@@ -169,27 +165,20 @@ texto extraído para você revisar antes de salvar.
 
 ## Buscar vagas
 
-1. Abra **Buscar vagas** e escolha **Busca livre** ou **Compatíveis com o Perfil**.
-2. Na busca livre, informe até cinco cargos e, se quiser, uma frase adicional.
-3. Na busca por Perfil, complete os campos indicados e confirme o resumo mostrado pelo app.
-4. Escolha o período e os portais. A busca livre também oferece localização, nível, modalidade e PCD.
-5. Clique em **Buscar vagas** ou **Buscar vagas compatíveis**.
+1. Abra **Buscar vagas** e escolha **Busca livre** ou **Cargos do Perfil**.
+2. Na busca livre, informe até cinco cargos ou uma expressão alternativa. No Perfil,
+   são usados até cinco cargos cadastrados.
+3. Escolha os portais e clique em **Buscar vagas** ou **Buscar vagas do perfil**.
+4. Use **Filtros dos resultados** para refinar a lista sem nova coleta.
 
-Com o perfil aberto, cargos e localização começam preenchidos com suas preferências. Portais,
-níveis e modalidades são escolhidos em cada busca. As competências do perfil entram no cálculo da
-compatibilidade, mas não impedem que você pesquise outra profissão.
+O app consulta variações conhecidas, como assistente administrativo, assistente adm.,
+assistente administrativa e assis. adm., e reconhece menções na descrição. A expansão
+é limitada a quatro consultas por cargo em portais compatíveis; algumas APIs têm
+traduções de cargos e limites próprios. Portais restritos mantêm pesquisa assistida.
+A nota de compatibilidade é opcional para ordenar e filtrar, sem corte obrigatório.
+Consulte [Busca e compatibilidade](COMPATIBILITY.md).
 
-Uma expressão como `segurança da informação` é enviada inteira ao portal. Cada portal decide se
-procura a frase exata ou suas palavras. Quando o Q.U.A.T.I. filtra uma página geral de empresa, a
-frase completa tem prioridade e, na ausência dela, são consideradas palavras relevantes inteiras;
-fragmentos arbitrários não contam. Vários cargos geram consultas individuais, uma por cargo.
-
-No modo **Compatíveis com o Perfil**, o app usa os cargos já salvos, valida os dados necessários e,
-depois da coleta, exibe apenas vagas com nota igual ou superior a 70%. O texto do Perfil não é
-enviado aos portais. Consulte [Busca e compatibilidade](COMPATIBILITY.md) para a fórmula, limitações
-e bases ocupacionais avaliadas.
-
-As fontes automáticas gerais são Adzuna, Gupy, LinkedIn, Indeed, Mindsight, Lato Jobs, Vagas.com,
+As fontes automáticas gerais são Adzuna, Gupy, Mindsight, Lato Jobs, Vagas.com,
 Sólides, InHire por empresas configuradas, Empregos.com.br e Empregando Brasil. Greenhouse, Lever,
 Ashby, SmartRecruiters, Recruitee e Workable consultam APIs públicas das empresas presentes no
 catálogo. Cada fonte falha isoladamente. A Adzuna precisa de

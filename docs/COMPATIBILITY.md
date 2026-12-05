@@ -2,24 +2,16 @@
 
 ## Dois modos de pesquisa
 
-**Busca livre** aceita até cinco cargos, uma frase adicional e filtros escolhidos na hora. A frase
-é enviada inteira para cada portal. Em páginas gerais de empresas, a conferência local aceita a
-frase completa ou a cobertura das palavras relevantes como palavras inteiras; artigos e
-preposições são ignorados. Fragmentos arbitrários não contam.
+**Busca livre** aceita até cinco cargos ou uma expressão de busca. **Cargos do Perfil**
+utiliza até cinco cargos salvos, sem exigir os outros campos para pesquisar.
 
-Quando há mais de um cargo, o Q.U.A.T.I. cria uma consulta separada para cada um. Por exemplo,
-`Segurança da informação` e `Analista de suporte` não viram uma única consulta misturada.
+A descoberta consulta variações conhecidas e verifica todos os termos do cargo em uma
+janela textual curta no título ou descrição, considerando abreviações e flexões
+reconhecidas. Não exige nível, local, modalidade, período ou nota de compatibilidade.
+A ordenação por relevância prioriza a correspondência no título.
 
-**Compatíveis com o Perfil** exige:
-
-- cargos de interesse;
-- níveis desejados;
-- competências ou experiência;
-- modalidades de trabalho;
-- cidade-base, exceto quando a única modalidade aceita é Remoto.
-
-O app usa os cargos do Perfil para descobrir vagas, calcula a nota localmente e mostra apenas as
-que atingem **70% ou mais**. Nenhum texto do Perfil é enviado aos portais.
+Os filtros são aplicados apenas à lista de resultados, sem apagar os anúncios coletados.
+A pontuação de compatibilidade é calculada localmente; não há corte obrigatório de 70%.
 
 ## Fórmula atual
 
@@ -35,8 +27,8 @@ comum; localização considera modalidade e distância numa base geográfica off
 também aplica tetos: uma vaga um nível acima fica limitada a 70%; dois ou mais níveis acima, a 45%.
 Quando o anúncio omite dados, a explicação indica a incerteza em vez de inventar uma correspondência.
 
-O corte de 70% é uma regra de produto, não uma probabilidade de contratação. A nota serve para
-triagem e não substitui a leitura do anúncio.
+A nota é um indicador de triagem, não uma probabilidade de contratação. O usuário escolhe
+a compatibilidade mínima nos filtros; a nota não substitui a leitura do anúncio.
 
 ## Bases ocupacionais que podem enriquecer o cálculo
 

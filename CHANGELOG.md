@@ -6,6 +6,10 @@ Todas as mudanças relevantes deste projeto são registradas aqui. O formato seg
 
 ## [Não publicado]
 
+- busca ampla por cargos, com abreviações, flexões e menções na descrição;
+- filtros posteriores à coleta, sem mínimo obrigatório de compatibilidade;
+- ordenação por relevância e identificação de correspondência no título ou descrição.
+
 - correção do filtro de todas as modalidades e opção explícita para metadados desconhecidos;
 - diagnóstico por fonte e persistência dos motivos de descarte no histórico;
 - Remotive e Himalayas via APIs públicas, datas de atualização e expiração separadas;

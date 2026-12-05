@@ -146,6 +146,7 @@ def test_profile_and_jobs_pages_render_with_preferences(tmp_path, monkeypatch) -
         "Empresa",
         "Local",
         "Fonte",
+        "Correspondência",
         "Nível",
         "Modalidade",
         "Publicação",
@@ -156,14 +157,15 @@ def test_profile_and_jobs_pages_render_with_preferences(tmp_path, monkeypatch) -
 
     next(
         item for item in jobs_page.get("button_group") if item.key == "job_search_mode"
-    ).set_value("Compatíveis com o Perfil")
+    ).set_value("Cargos do Perfil")
     jobs_page.run(timeout=20)
     assert not jobs_page.exception
-    assert any(button.label == "Buscar vagas compatíveis" for button in jobs_page.button)
+    assert any(button.label == "Buscar vagas do perfil" for button in jobs_page.button)
     assert all(
         item.label != "Palavras adicionais (opcional)" for item in jobs_page.text_input
     )
-    assert any("compatibilidade mínima de 70%" in item.value for item in jobs_page.success)
+    assert any("não excluirá vagas da coleta" in item.value for item in jobs_page.caption)
+    assert jobs_page.slider[0].value == 0
     _close_repository()
 
 

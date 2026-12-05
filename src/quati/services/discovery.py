@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode
@@ -83,6 +84,7 @@ class SearchRequest:
     pcd_only: bool = False
     include_unknown_metadata: bool = True
     include_unknown_date: bool = False
+    broad: bool = False
 
     def __post_init__(self) -> None:
         keywords = clean_text(self.keywords, max_length=300)
@@ -124,8 +126,27 @@ class SearchRequest:
         object.__setattr__(self, "roles", roles)
         object.__setattr__(self, "levels", levels)
         object.__setattr__(self, "work_modes", work_modes)
+        if self.broad:
+            object.__setattr__(self, "location", "")
+            object.__setattr__(self, "recency", "any")
+            object.__setattr__(self, "remote_only", False)
+            object.__setattr__(self, "levels", ())
+            object.__setattr__(self, "work_modes", ())
+            object.__setattr__(self, "pcd_only", False)
+
 
     def queries_for(self, source: str) -> tuple[str, ...]:
+        if self.broad:
+            originals = self.roles or (self.keywords,)
+            if source in SUPPORTED_ASSISTED_SOURCES:
+                return originals
+            queries = []
+            for role in originals:
+                if source == "himalayas":
+                    queries.extend((_remote_query(role), role))
+                else:
+                    queries.extend(role_query_variants(role))
+            return tuple(dict.fromkeys(queries))
         if source == "jobbol" and self.roles:
             return self.roles
         if self.roles:
@@ -200,11 +221,11 @@ def build_search_targets(request: SearchRequest) -> tuple[SearchTarget, ...]:
     if "himalayas" in request.sources:
         targets += tuple(
             SearchTarget("himalayas", portal_endpoint("himalayas", "search_url") + "?" +
-                         urlencode({"q": _remote_query(query), "country": "BR",
-                                    "sort": "recent", "page": 1}))
+                         urlencode({"q": query if request.broad else _remote_query(query),
+                                    "country": "BR", "sort": "recent", "page": 1}))
             for query in request.queries_for("himalayas")
         )
-    return targets
+    return tuple(dict.fromkeys(targets))
 
 
 def build_assisted_search_targets(request: SearchRequest) -> tuple[SearchTarget, ...]:
@@ -256,8 +277,12 @@ class MultiSourceDiscovery:
     def collect(self, request: SearchRequest, plugins: dict[str, JobPlugin]) -> DiscoveryResult:
         results: list[SourceDiscoveryResult] = []
         fallbacks: dict[str, SearchTarget] = {}
-        automatic_targets = (*build_search_targets(request), *build_company_targets(request))
-        for target in automatic_targets:
+        automatic_targets = build_search_targets(request)
+        company_targets = build_company_targets(request)
+        unavailable: set[str] = set()
+        for target in (*automatic_targets, *company_targets):
+            if target in automatic_targets and target.source in unavailable:
+                continue
             plugin = plugins.get(target.source)
             if plugin is None:
                 results.append(
@@ -272,6 +297,11 @@ class MultiSourceDiscovery:
                 )
                 results.append(SourceDiscoveryResult(target.source, target.url, collection))
             except (RuntimeError, ValueError) as exc:
+                if target in automatic_targets and (
+                    "HTTP 403" in str(exc) or "HTTP 429" in str(exc)
+                    or "HTTP 401" in str(exc)
+                ):
+                    unavailable.add(target.source)
                 if target.source != "adzuna":
                     fallbacks[target.source] = SearchTarget(
                         target.source, portal_endpoint(target.source, "access_url"),
@@ -515,6 +545,9 @@ def job_rejection_reason(job: JobInput | JobRecord, request: SearchRequest) -> s
         return "Fonte"
     if not job_matches_search_terms(job, request):
         return "Cargo/palavras"
+    if request.broad:
+        # Collection is independent of every optional display preference.
+        return ""
     if request.pcd_only and not job_is_pcd_eligible(job):
         return "PCD"
     if not job_matches_search(job, request):
@@ -546,6 +579,8 @@ def job_is_pcd_eligible(job: JobInput | JobRecord) -> bool:
 
 def job_matches_search_terms(job: JobInput | JobRecord, request: SearchRequest) -> bool:
     """Filtra páginas inteiras de empresas sem exigir coincidência literal perfeita."""
+    if request.broad:
+        return bool(job_role_match(job, request.roles or (request.keywords,)))
     title = normalized_key(job.title)
     text = normalized_key(f"{job.title} {job.description[:8_000]}")
     remote = job.source in {"jobicy", "remoteok", "remotive", "himalayas"}
@@ -563,6 +598,93 @@ def job_matches_search_terms(job: JobInput | JobRecord, request: SearchRequest) 
     return role_matches and keyword_matches
 
 
+# Explicit, conservative variants. No arbitrary substring match or role substitution.
+_ROLE_TOKEN_ALIASES = {
+    "assis": "assistente", "assist": "assistente", "asst": "assistant",
+    "assistentes": "assistente", "administrativa": "administrativo",
+    "administrativas": "administrativo", "administrativos": "administrativo",
+    "adm": "administrativo", "admin": "administrativo",
+    "aux": "auxiliar", "auxiliares": "auxiliar",
+    "anal": "analista", "analistas": "analista",
+    "tec": "tecnico", "tecnica": "tecnico", "tecnicos": "tecnico",
+    "tecnicas": "tecnico", "desenv": "desenvolvedor",
+    "desenvolvedora": "desenvolvedor", "desenvolvedores": "desenvolvedor",
+    "coord": "coordenador", "coordenadora": "coordenador",
+    "financeira": "financeiro", "financeiras": "financeiro",
+    "financeiros": "financeiro", "informacoes": "informacao",
+}
+_ROLE_STOPWORDS = frozenset({"a", "o", "as", "os", "da", "das", "de", "do", "dos", "e", "em"})
+_ROLE_QUERY_VARIANTS = {
+    "assistente administrativo": ("assistente adm", "assistente administrativa", "assis adm"),
+    "auxiliar administrativo": ("auxiliar adm", "auxiliar administrativa", "aux adm"),
+    "analista de seguranca da informacao": ("analista seguranca informacao", "analista seguranca"),
+    "tecnico de suporte": ("tecnico suporte", "tec suporte"),
+}
+_MAX_ROLE_QUERIES = 4
+
+
+def _role_tokens(value: str) -> tuple[str, ...]:
+    text = normalized_key(value)
+    text = re.sub(r"\badmin (assistant|asst)\b", "administrative assistant", text)
+    text = re.sub(r"\b(administrative) asst\b", r"\1 assistant", text)
+    return tuple(
+        _ROLE_TOKEN_ALIASES.get(token, token)
+        for token in text.split() if token not in _ROLE_STOPWORDS
+    )
+
+
+def role_query_variants(role: str) -> tuple[str, ...]:
+    canonical = " ".join(_role_tokens(role))
+    # Prefer the full spelling even if the user enters an abbreviation.
+    known = {
+        " ".join(_role_tokens(key)): (key, *variants)
+        for key, variants in _ROLE_QUERY_VARIANTS.items()
+    }
+    choices = known.get(canonical, ())
+    # For other roles, expand recognized abbreviations without guessing new occupations.
+    expanded = " ".join(
+        _ROLE_TOKEN_ALIASES.get(token, token) for token in normalized_key(role).split()
+    )
+    result = {}
+    for value in (role, *choices, expanded):
+        result.setdefault(normalized_key(value), value)
+    return tuple(result.values())[:_MAX_ROLE_QUERIES]
+
+
+def _near_phrase(query: tuple[str, ...], text: tuple[str, ...]) -> bool:
+    if not query:
+        return False
+    if len(query) == 1:
+        return query[0] in text
+    # Match all terms within a short window, allowing intervening words / reversed order.
+    # Require each term (including repetitions) rather than loose token overlap.
+    expected = Counter(query)
+    width = len(query) + 2
+    for index, token in enumerate(text):
+        if token not in expected:
+            continue
+        window = Counter(text[index:index + width])
+        if all(window[word] >= count for word, count in expected.items()):
+            return True
+    return False
+
+
+def job_role_match(job: JobInput | JobRecord, roles: tuple[str, ...]) -> str:
+    """Rank title matches above body matches, without metadata-based exclusion."""
+    title = _role_tokens(job.title)
+    body = _role_tokens(job.description)
+    queries = []
+    for role in roles:
+        queries.append(_role_tokens(role))
+        if job.source in {"jobicy", "remoteok", "remotive", "himalayas"}:
+            queries.append(_role_tokens(_remote_query(role)))
+    if any(_near_phrase(query, title) for query in queries):
+        return "Título"
+    if any(_near_phrase(query, body) for query in queries):
+        return "Descrição"
+    return ""
+
+
 _REMOTE_ROLE_ALIASES = {
     "assistente administrativo": "administrative assistant",
     "auxiliar administrativo": "administrative assistant",
@@ -576,6 +698,10 @@ _REMOTE_ROLE_ALIASES = {
 
 def _remote_query(value: str) -> str:
     key = normalized_key(value)
+    canonical = _role_tokens(value)
+    for phrase, translation in _REMOTE_ROLE_ALIASES.items():
+        if canonical == _role_tokens(phrase):
+            return translation
     for phrase, translation in sorted(_REMOTE_ROLE_ALIASES.items(), key=lambda item: -len(item[0])):
         if key == phrase or key.startswith(phrase + " "):
             return translation + key[len(phrase):]

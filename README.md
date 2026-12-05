@@ -105,8 +105,8 @@ contém nome de pessoa, empresa, credencial ou dado de busca real.
    e navegador antes do aplicativo; o novo usuário
    pode configurar senha, IA, Adzuna e currículo ou pular a configuração inicial. O perfil profissional
    continua opcional para buscar vagas.
-2. **Escolha o modo.** Faça uma busca livre ou use o Perfil para procurar somente vagas com 70% ou
-   mais de compatibilidade.
+2. **Escolha o modo.** Pesquise cargos livremente ou use os cargos do Perfil. Filtre a lista
+   depois da coleta, sem corte automático de compatibilidade.
 3. **Compare as vagas.** A nota usa apenas os dados do perfil, e os detalhes mostram os sinais que
    contribuíram para o resultado.
 4. **Prepare o currículo.** Revise o texto, organize as seções e gere HTML, PDF ou DOCX.
@@ -116,7 +116,7 @@ contém nome de pessoa, empresa, credencial ou dado de busca real.
 
 | Área | O que você encontra |
 |---|---|
-| **Buscar vagas** | busca livre ou por Perfil (≥70%), filtros, deduplicação e arquivamento |
+| **Buscar vagas** | busca ampla por cargo, filtros posteriores, deduplicação e arquivamento |
 | **Compatibilidade** | cargo 35%, senioridade 25%, competências 25% e localização/modalidade 15% |
 | **Dados pessoais** | preenchimento manual ou importação local de PDF/DOCX para revisão |
 | **Currículos** | biblioteca local, editor de conteúdo, modelos e exportação em três formatos |
@@ -277,7 +277,7 @@ texto. Isso permite testar cada camada e trocar integrações sem acoplar todo o
 | [Análise técnica](docs/TECHNICAL_AUDIT.md) | tecnologias, fluxo, segurança, testes e limitações |
 | [Auditoria de portais](docs/PORTAL_AUDIT.md) | critérios e decisões por fonte |
 | [Guia de uso](docs/USER_GUIDE.md) | primeiro acesso e fluxo completo |
-| [Busca e compatibilidade](docs/COMPATIBILITY.md) | modos de busca, fórmula, 70% e bases ocupacionais |
+| [Busca e compatibilidade](docs/COMPATIBILITY.md) | modos de busca, fórmula e bases ocupacionais |
 | [Identidade visual](docs/BRAND.md) | marca, paleta e aplicação dos assets |
 | [Histórico de versões](CHANGELOG.md) | mudanças incluídas em cada versão pública |
 

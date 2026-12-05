@@ -9,13 +9,11 @@ import streamlit as st
 from quati.ai import (
     detect_seniority,
     detect_work_mode,
-    profile_search_requirements,
     rank_jobs_for_profile,
 )
 from quati.config import load_source_catalog
 from quati.core.browser import PlaywrightBrowser
 from quati.domain.job import (
-    job_dedupe_key,
     normalized_key,
     publication_datetime,
     safe_table_text,
@@ -25,7 +23,6 @@ from quati.location import (
     BRAZILIAN_STATES,
     brazilian_cities,
     canonical_brazilian_location,
-    split_brazilian_location,
 )
 from quati.portals import (
     AUTOMATIC_PORTAL_IDS,
@@ -38,8 +35,8 @@ from quati.services import (
     MultiSourceDiscovery,
     SearchRequest,
     job_is_pcd_eligible,
-    job_matches_result,
 )
+from quati.services.discovery import job_matches_search, job_role_match
 from quati.ui import (
     get_job_source_configuration,
     get_plugins,
@@ -74,10 +71,9 @@ RECENCY_LABELS = {
     "30d": "Últimos 30 dias",
     "any": "Qualquer data",
 }
-SEARCH_FORM_VERSION = 10
+SEARCH_FORM_VERSION = 11
 FREE_SEARCH = "Busca livre"
-PROFILE_SEARCH = "Compatíveis com o Perfil"
-PROFILE_COMPATIBILITY_FLOOR = 70
+PROFILE_SEARCH = "Cargos do Perfil"
 LOADING_GIF = Path(__file__).parents[1] / "src" / "quati" / "assets" / "quati-loading.gif"
 
 
@@ -87,11 +83,6 @@ def source_label(source: str) -> str:
 
 def score_label(value: int | None, missing: str) -> str:
     return f"{value}%" if value is not None else missing
-
-
-def clear_search_city() -> None:
-    """Limpa a cidade quando a pessoa escolhe outro estado."""
-    st.session_state["job_search_city"] = ""
 
 
 @contextmanager
@@ -123,14 +114,11 @@ def discarded_jobs_label(count: int) -> str:
     return f"{count} {noun} por não atender {'ao filtro' if count == 1 else 'aos filtros'}"
 
 
-profile_roles = list(preference_values(profile.target_roles)) if profile else []
+profile_roles = list(preference_values(profile.target_roles))[:5] if profile else []
 profile_sources = list(SEARCHABLE_PORTAL_IDS)
 configured_company_sources = {
     company.source for company in load_source_catalog().companies if company.enabled
 }
-profile_city, profile_state = split_brazilian_location(
-    profile.preferred_location if profile else ""
-)
 available_automatic_sources = [
     source
     for source in profile_sources
@@ -161,18 +149,15 @@ profile_assisted_sources = [
     source for source in ("linkedin", "indeed") if source in profile_sources
 ]
 st.session_state.setdefault("job_search_roles", profile_roles)
-st.session_state.setdefault("job_search_levels", [])
-st.session_state.setdefault("job_search_modes", [])
-st.session_state.setdefault("job_search_pcd_only", False)
 st.session_state.setdefault("job_search_automatic_sources", profile_automatic_sources)
 st.session_state.setdefault("job_search_assisted_sources", profile_assisted_sources)
-st.session_state.setdefault("job_search_state", profile_state)
-st.session_state.setdefault("job_search_city", profile_city)
 legacy_keywords = profile.skills[:300] if profile else ""
 if st.session_state.get("job_search_form_version", 1) < SEARCH_FORM_VERSION:
     if st.session_state.get("job_search_keywords", "") == legacy_keywords:
         st.session_state["job_search_keywords"] = ""
     st.session_state["job_search_form_version"] = SEARCH_FORM_VERSION
+    if st.session_state.get("job_search_mode") == "Compatíveis com o Perfil":
+        st.session_state["job_search_mode"] = PROFILE_SEARCH
     st.session_state.pop("job_search_sources", None)
     st.session_state.pop("job_search_location", None)
     st.session_state.pop("job_search_automatic_sources", None)
@@ -203,127 +188,29 @@ with filters_panel.container(border=True):
         width="stretch",
     )
     profile_mode = search_mode == PROFILE_SEARCH
-    profile_issues = profile_search_requirements(profile) if profile_mode else ()
-
     if profile_mode:
         roles = list(preference_values(profile.target_roles)) if profile else []
-        levels = list(preference_values(profile.target_levels)) if profile else []
-        modes = list(preference_values(profile.work_modes)) if profile else []
         keywords = ""
-        location = profile.preferred_location if profile else ""
-        search_radius = int(profile.max_distance_km) if profile else 80
-        pcd_only = False
-        location_is_valid = not profile_issues
-        if profile_issues:
-            st.error("Complete no Perfil: " + ", ".join(profile_issues) + ".")
-            st.page_link(
-                "app_pages/profile.py",
-                label="Completar Perfil",
-                icon=":material/person_edit:",
-            )
+        if not roles:
+            st.warning("Cadastre cargos de interesse no Perfil.")
+            st.page_link("app_pages/profile.py", label="Completar Perfil")
         else:
-            st.success("Perfil pronto para a busca com compatibilidade mínima de 70%.")
             st.write("**Cargos:** " + " · ".join(roles))
-            st.caption(
-                f"Níveis: {', '.join(levels)} · Modalidades: {', '.join(modes)} · "
-                f"Local: {location or 'Brasil remoto'} · Raio: {search_radius} km"
-            )
-            st.caption(
-                "Cada cargo gera uma consulta separada. Depois da coleta, o cálculo local mantém "
-                "somente vagas com 70% ou mais. O Perfil não é enviado aos portais."
-            )
+            st.caption("A compatibilidade será calculada, mas não excluirá vagas da coleta.")
     else:
         role_options = list(st.session_state["job_search_roles"])
         roles = st.multiselect(
-            "Cargos ou áreas",
-            role_options,
-            accept_new_options=True,
-            max_selections=5,
-            key="job_search_roles",
-            placeholder="",
-            help=("Cada cargo gera uma consulta separada nos portais selecionados."),
+            "Cargos ou áreas", role_options, accept_new_options=True, max_selections=5,
+            key="job_search_roles", placeholder="",
+            help="Busca pelo cargo, incluindo variações e menções na descrição.",
         )
         keywords = st.text_input(
-            "Palavras adicionais (opcional)",
-            key="job_search_keywords",
-            help=(
-                "A frase é enviada inteira ao portal. Na filtragem local, palavras relevantes "
-                "também podem coincidir individualmente; fragmentos de palavras não contam."
-            ),
+            "Palavras adicionais (opcional)", key="job_search_keywords", disabled=bool(roles),
+            help="Termo de busca alternativo ao cargo. Refine os resultados depois da coleta.",
         )
-        location_columns = st.columns([1, 2])
-        selected_state = location_columns[0].selectbox(
-            "Estado",
-            ("", *STATE_LABELS),
-            format_func=lambda value: f"{value} — {STATE_LABELS[value]}" if value else "",
-            key="job_search_state",
-            on_change=clear_search_city,
-            placeholder="",
-        )
-        city_options = brazilian_cities(selected_state) if selected_state else ()
-        selected_city = location_columns[1].selectbox(
-            "Cidade",
-            ("", *city_options),
-            key="job_search_city",
-            disabled=not selected_state,
-            placeholder="",
-        )
-        levels = st.pills(
-            "Níveis",
-            JOB_LEVELS,
-            selection_mode="multi",
-            key="job_search_levels",
-        )
-        modes = st.pills(
-            "Modalidades",
-            WORK_MODES,
-            selection_mode="multi",
-            key="job_search_modes",
-        )
-        pcd_only = st.checkbox(
-            "Somente vagas explicitamente indicadas para PCD",
-            key="job_search_pcd_only",
-            help="Mostra vagas que mencionam PCD ou pessoa com deficiência no anúncio.",
-        )
-        search_radius = int(profile.max_distance_km) if profile else 80
-        try:
-            location = canonical_brazilian_location(selected_city, selected_state)
-            location_is_valid = True
-        except ValueError as exc:
-            location = ""
-            location_is_valid = False
-            st.error(str(exc))
-        if selected_city:
-            st.caption(
-                f"Vagas presenciais e híbridas: até {search_radius} km de {location}. "
-                "Para incluir vagas remotas de todo o Brasil, selecione Remoto."
-            )
-        elif selected_state:
-            st.caption(
-                "Sem cidade, entram vagas presenciais e híbridas identificadas em "
-                f"{selected_state}."
-            )
-        elif set(modes) == {"Remoto"}:
-            st.caption("Sem localização, a busca aceita vagas remotas de todo o Brasil.")
-        else:
-            st.caption("Sem localização, a busca considera o Brasil inteiro.")
-
-    recency = st.selectbox(
-        "Período (publicação ou atualização da fonte)",
-        list(RECENCY_LABELS),
-        format_func=RECENCY_LABELS.get,
-        index=1,
-    )
-    include_unknown_metadata = st.checkbox(
-        "Incluir vagas sem nível ou modalidade informados",
-        value=not profile_mode,
-        key=f"unknown_metadata_{profile_mode}",
-        help="Mantém anúncios relevantes sem presumir senioridade ou modalidade.",
-    )
-    include_unknown_date = st.checkbox(
-        "Incluir vagas sem data da fonte",
-        value=False,
-        disabled=recency == "any",
+    st.caption(
+        "A coleta não restringe nível, modalidade, localização, data, PCD ou compatibilidade. "
+        "Aplique esses filtros nos resultados."
     )
     with st.expander("Portais de coleta", icon=":material/travel_explore:"):
         automatic_sources = st.multiselect(
@@ -348,28 +235,20 @@ with filters_panel.container(border=True):
         )
     sources = (*automatic_sources, *assisted_sources)
     search = st.button(
-        "Buscar vagas compatíveis" if profile_mode else "Buscar vagas",
+        "Buscar vagas do perfil" if profile_mode else "Buscar vagas",
         type="primary",
         icon=":material/search:",
-        disabled=not location_is_valid or not sources,
+        disabled=not sources or not (roles or keywords.strip()),
         width="stretch",
     )
 
 if search:
     try:
         request = SearchRequest(
-            keywords,
-            location,
+            keywords if not roles else "",
             sources=tuple(sources),
-            recency=recency,
-            remote_only=set(modes) == {"Remoto"},
             roles=tuple(roles),
-            levels=tuple(levels),
-            work_modes=tuple(modes),
-            max_distance_km=search_radius,
-            pcd_only=pcd_only,
-            include_unknown_metadata=include_unknown_metadata,
-            include_unknown_date=include_unknown_date,
+            broad=True,
         )
         with loading_status("Preparando e consultando as buscas..."):
             result = MultiSourceDiscovery(repository, PlaywrightBrowser()).collect(request, plugins)
@@ -397,18 +276,20 @@ if search:
                 detail += f" ({summary['failed']} falha(s))"
             details.append(detail)
         st.session_state["job_results_filter"] = ""
-        st.session_state["last_search_job_ids"] = tuple(
+        for key in (
+            "result_company", "result_location", "result_state", "result_city",
+            "result_recency", "result_sources", "result_levels", "result_modes",
+            "result_pcd", "result_active", "result_missing_date", "result_radius",
+        ):
+            st.session_state.pop(key, None)
+        st.session_state["last_search_job_ids"] = tuple(dict.fromkeys(
             job_id for item in result.sources if item.collection
             for job_id in item.collection.job_ids
-        )
+        ))
         st.session_state["active_job_search_request"] = request
         st.session_state["active_job_search_mode"] = "profile" if profile_mode else "free"
-        st.session_state["profile_compatibility_threshold"] = (
-            PROFILE_COMPATIBILITY_FLOOR if profile_mode else 0
-        )
-        st.session_state["job_results_min_score"] = (
-            PROFILE_COMPATIBILITY_FLOOR if profile_mode else 0
-        )
+        st.session_state.pop("profile_compatibility_threshold", None)
+        st.session_state["job_results_min_score"] = 0
         st.session_state["assisted_search_targets"] = result.assisted
 
         st.session_state["search_diagnostics"] = [
@@ -418,7 +299,11 @@ if search:
             for source, summary in grouped.items()
         ]
         st.session_state["search_rejections"] = dict(rejected)
-        message_parts = [f"{result.found + result.filtered} coletadas; {result.found} aprovadas"]
+        unique_count = len(st.session_state["last_search_job_ids"])
+        message_parts = [
+            f"{unique_count} anúncios únicos por cargo; "
+            f"{result.found + result.filtered} ocorrências consultadas"
+        ]
         if result.inserted > 0:
             message_parts.append(f"{result.inserted} novas encontradas")
         if result.filtered > 0:
@@ -445,7 +330,7 @@ if assisted_targets:
     with results_panel.container(border=True):
         st.subheader("Continuar nos portais")
         st.write(
-            "Os filtros estão prontos. Abra cada pesquisa pública no navegador. Nenhum dado "
+            "Abra cada pesquisa por cargo no navegador. Nenhum dado "
             "da página retorna ao Q.U.A.T.I."
         )
         columns = st.columns(2)
@@ -501,38 +386,20 @@ all_jobs = repository.list_jobs(limit=500, deduplicate=False)
 active_search_request = st.session_state.get("active_job_search_request")
 if isinstance(active_search_request, SearchRequest):
     all_jobs = repository.list_jobs_by_ids(st.session_state.get("last_search_job_ids", ()))
-    all_jobs = [
-        job for job in all_jobs
-        if job.status == "active" and job_matches_result(job, active_search_request)
-    ]
+
 ranked_by_id = {}
 if profile is not None:
     ranked = rank_jobs_for_profile(all_jobs, profile)
     ranked_by_id = {item.job.id: item.compatibility for item in ranked}
     all_jobs = [item.job for item in ranked]
 
-compatibility_threshold = 0
-if isinstance(active_search_request, SearchRequest) and profile is not None:
-    compatibility_threshold = int(
-        st.session_state.get("profile_compatibility_threshold", 0)
-    )
-    if compatibility_threshold:
-        all_jobs = [
-            job
-            for job in all_jobs
-            if ranked_by_id[job.id].compatibility_score >= compatibility_threshold
-        ]
-
 available_sources = sorted({job.source for job in all_jobs})
 results_panel.subheader("Resultados")
 if isinstance(active_search_request, SearchRequest):
-    scope = active_search_request.location or "Brasil inteiro"
-    match_note = (
-        f" · compatibilidade mínima {compatibility_threshold}%"
-        if compatibility_threshold
-        else ""
+    searched = ", ".join(active_search_request.roles) or active_search_request.keywords
+    results_panel.caption(
+        f"Última busca: {searched} · {len(all_jobs)} anúncios coletados por cargo."
     )
-    results_panel.caption(f"Resultados da última busca: {scope}{match_note}.")
     results_panel.caption(
         "Nível, modalidade e data ausentes são exibidos como não informados. "
         "O status do anúncio deve ser confirmado no portal original."
@@ -542,6 +409,7 @@ if isinstance(active_search_request, SearchRequest):
             "Nenhuma vaga exibida. Consulte o diagnóstico para distinguir falhas de filtros."
         )
     with results_panel.expander("Diagnóstico da última busca"):
+        st.caption("Totais por consulta podem incluir o mesmo anúncio em diferentes variações.")
         st.dataframe(st.session_state.get("search_diagnostics", []), hide_index=True)
         reasons = st.session_state.get("search_rejections", {})
         if reasons:
@@ -559,6 +427,16 @@ if isinstance(active_search_request, SearchRequest):
         st.session_state.pop("profile_compatibility_threshold", None)
         st.session_state["job_results_min_score"] = 0
         st.rerun()
+def clear_result_filters() -> None:
+    for key in (
+        "job_results_filter", "job_results_min_score", "result_company", "result_location",
+        "result_state", "result_city", "result_recency", "result_sources", "result_levels",
+        "result_modes", "result_pcd", "result_active", "result_missing_date", "result_radius",
+    ):
+        st.session_state.pop(key, None)
+
+
+results_panel.button("Limpar filtros", on_click=clear_result_filters)
 filter_bar = results_panel.columns([3, 2])
 text_query = filter_bar[0].text_input(
     "Filtrar resultados",
@@ -570,49 +448,53 @@ if text_query:
     )
 sort_mode = filter_bar[1].segmented_control(
     "Ordenar por",
-    ["Compatibilidade", "Mais recentes"],
-    default="Compatibilidade" if profile is not None else "Mais recentes",
+    ["Relevância", "Compatibilidade", "Mais recentes"],
+    default="Relevância",
 )
-st.session_state.setdefault("job_results_min_score", compatibility_threshold)
-with results_panel.expander("Mais filtros"):
+st.session_state.setdefault("job_results_min_score", 0)
+with results_panel.expander("Filtros dos resultados", expanded=True):
     filter_columns = st.columns(3)
-    company_query = filter_columns[0].text_input("Empresa")
-    location_query = filter_columns[1].text_input("Cidade ou local")
+    company_query = filter_columns[0].text_input("Empresa", key="result_company")
+    location_query = filter_columns[1].text_input("Cidade ou local", key="result_location")
     display_period = filter_columns[2].selectbox(
-        "Vistas no período",
-        ("30d", "90d", "all"),
-        format_func={
-            "30d": "Últimos 30 dias",
-            "90d": "Últimos 90 dias",
-            "all": "Todo histórico",
-        }.get,
+        "Período (publicação ou atualização)", ("any", "24h", "7d", "30d"),
+        format_func=RECENCY_LABELS.get, key="result_recency",
+    )
+    location_columns = st.columns(3)
+    selected_state = location_columns[0].selectbox(
+        "Estado", ("", *STATE_LABELS), key="result_state",
+        format_func=lambda value: STATE_LABELS.get(value, value),
+        on_change=lambda: st.session_state.pop("result_city", None),
+    )
+    selected_city = location_columns[1].selectbox(
+        "Cidade", ("", *brazilian_cities(selected_state)) if selected_state else ("",),
+        disabled=not selected_state, key="result_city",
+    )
+    search_radius = location_columns[2].number_input(
+        "Raio (km)", min_value=1, max_value=500, value=80, key="result_radius",
+        disabled=not selected_city,
     )
     selected_sources = st.multiselect(
-        "Fontes",
-        available_sources,
-        default=available_sources,
-        format_func=source_label,
+        "Fontes", available_sources, format_func=source_label, key="result_sources",
         placeholder="",
     )
     selected_levels = st.pills(
-        "Níveis da vaga",
-        (*JOB_LEVELS, "Não informado"),
-        selection_mode="multi",
+        "Níveis da vaga", (*JOB_LEVELS, "Não informado"), selection_mode="multi",
+        key="result_levels",
     )
     selected_modes = st.pills(
-        "Modalidades da vaga",
-        (*WORK_MODES, "Não informado"),
-        selection_mode="multi",
+        "Modalidades da vaga", (*WORK_MODES, "Não informado"), selection_mode="multi",
+        key="result_modes",
     )
-    only_pcd = st.checkbox("Somente vagas PCD")
+    only_pcd = st.checkbox("Somente vagas explicitamente indicadas para PCD", key="result_pcd")
+    include_missing_date = st.checkbox(
+        "Incluir sem data ao filtrar por período", value=False, key="result_missing_date",
+        disabled=display_period == "any",
+    )
     min_score = st.slider(
-        "Compatibilidade mínima",
-        0,
-        100,
-        disabled=profile is None,
-        key="job_results_min_score",
+        "Compatibilidade mínima", 0, 100, disabled=profile is None, key="job_results_min_score",
     )
-    only_active = st.checkbox("Somente vagas ativas", value=True)
+    only_active = st.checkbox("Somente vagas ativas", value=False, key="result_active")
 
 normalized_text = normalized_key(text_query)
 normalized_company = normalized_key(company_query)
@@ -621,8 +503,15 @@ source_filter = set(selected_sources) & set(available_sources)
 level_filter = set(selected_levels)
 mode_filter = set(selected_modes)
 jobs = []
-period_days = {"30d": 30, "90d": 90}.get(display_period)
-period_cutoff = utc_now() - timedelta(days=period_days) if period_days else None
+period_hours = {"24h": 24, "7d": 168, "30d": 720}.get(display_period)
+period_cutoff = utc_now() - timedelta(hours=period_hours) if period_hours else None
+selected_location = canonical_brazilian_location(selected_city, selected_state)
+location_request = (
+    SearchRequest("local", location=selected_location, recency="any",
+                  work_modes=tuple(mode for mode in selected_modes if mode in WORK_MODES)
+                  or ("Presencial", "Híbrido"), max_distance_km=int(search_radius))
+    if selected_location else None
+)
 for job in all_jobs:
     searchable = normalized_key(f"{job.title} {job.company} {job.location} {job.description}")
     if normalized_text and normalized_text not in searchable:
@@ -635,7 +524,13 @@ for job in all_jobs:
         continue
     if only_active and job.status != "active":
         continue
-    if period_cutoff and job.last_seen_at < period_cutoff:
+    if period_cutoff:
+        source_date = publication_datetime(job.published_at or job.updated_at)
+        if source_date is None and not include_missing_date:
+            continue
+        if source_date is not None and source_date < period_cutoff:
+            continue
+    if location_request and not job_matches_search(job, location_request):
         continue
     if level_filter and detect_seniority(job) not in level_filter:
         continue
@@ -653,9 +548,20 @@ if sort_mode == "Mais recentes":
         or datetime.min.replace(tzinfo=UTC),
         reverse=True,
     )
-elif profile is not None:
+elif sort_mode == "Compatibilidade" and profile is not None:
     jobs.sort(
         key=lambda item: (ranked_by_id[item.id].compatibility_score, item.last_seen_at),
+        reverse=True,
+    )
+
+elif isinstance(active_search_request, SearchRequest):
+    searched_roles = active_search_request.roles or (active_search_request.keywords,)
+    jobs.sort(
+        key=lambda item: (
+            job_role_match(item, searched_roles) == "Título",
+            publication_datetime(item.published_at or item.updated_at)
+            or datetime.min.replace(tzinfo=UTC),
+        ),
         reverse=True,
     )
 
@@ -679,11 +585,12 @@ else:
         if not profile.target_levels:
             st.warning("Cadastre os níveis aceitos no Perfil para avaliar a senioridade.")
 
-# Deduplicar depois dos filtros preserva o anúncio da fonte escolhida.
+# Identificadores distintos podem representar vagas distintas, mesmo com título igual.
 unique_jobs = {}
 for job in jobs:
-    unique_jobs.setdefault(job_dedupe_key(job.title, job.company, job.location), job)
+    unique_jobs.setdefault(job.url, job)
 jobs = list(unique_jobs.values())
+results_panel.caption(f"{len(jobs)} vagas exibidas de {len(all_jobs)} anúncios antes dos filtros.")
 rows = []
 for job in jobs:
     compatibility = ranked_by_id.get(job.id)
@@ -698,6 +605,12 @@ for job in jobs:
             "Empresa": safe_table_text(job.company),
             "Local": safe_table_text(job.location),
             "Fonte": source_label(job.source),
+            "Correspondência": (
+                job_role_match(
+                    job, active_search_request.roles or (active_search_request.keywords,)
+                )
+                if isinstance(active_search_request, SearchRequest) else ""
+            ),
             "Nível": detect_seniority(job),
             "Modalidade": detect_work_mode(job),
             "Publicação": (
@@ -766,6 +679,7 @@ event = results_panel.dataframe(
         "Empresa": st.column_config.TextColumn("Empresa", width="medium"),
         "Local": st.column_config.TextColumn("Local", width="medium"),
         "Fonte": st.column_config.TextColumn("Fonte", width="small"),
+        "Correspondência": st.column_config.TextColumn("Correspondência", width="small"),
         "Nível": st.column_config.TextColumn("Nível", width="small"),
         "Modalidade": st.column_config.TextColumn("Modalidade", width="small"),
         "Publicação": st.column_config.TextColumn("Data da fonte", width="medium"),
