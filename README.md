@@ -134,7 +134,9 @@ contém nome de pessoa, empresa, credencial ou dado de busca real.
 | **Página pública específica** | Workday |
 | **Vagas remotas e híbridas BR** | Remotar (listagem pública) |
 | **APIs remotas internacionais** | Jobicy, Remote OK, Remotive e Himalayas (Brasil, América Latina ou global explícito) |
-| **Busca assistida** | LinkedIn, Indeed, Jobbol, ProgramaThor, BNE e We Work Remotely |
+| **Indeed** | HTML público de busca, condicionado ao robots.txt |
+| **JSearch (opcional)** | API de agregação com chave do plano Free |
+| **Busca assistida** | LinkedIn, Jobbol, ProgramaThor, BNE e We Work Remotely |
 | **Abertura no navegador** | GeekHunter, Glassdoor, Catho e demais fontes catalogadas sem conector autorizado |
 
 Cada fonte passa por uma análise de páginas públicas, termos, `robots.txt`, limites e estabilidade.

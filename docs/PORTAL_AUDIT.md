@@ -126,7 +126,7 @@ até nova validação; o coletor não tenta descobrir identificadores ocultos.
 | Portal | Resultado da revisão |
 |---|---|
 | [LinkedIn](https://www.linkedin.com/jobs/) | Abre a pesquisa no navegador do usuário; não usa a API guest para coleta. |
-| [Indeed](https://br.indeed.com/) | Abre a pesquisa no navegador; coleta automática desativada. |
+| [Indeed](https://br.indeed.com/) | Atualizado: coleta da página pública de busca permitida pelo robots.txt, com fallback manual em falhas. |
 | [We Work Remotely](https://weworkremotely.com/api-terms-and-guidelines) | A API restringe serviços de busca de vagas; autorização necessária para a coleta nesse escopo. |
 | [Jobbol](https://www.jobbol.com.br/) | O `robots.txt` aceita páginas de cargos, mas os [termos](https://www.jobbol.com.br/termos-uso) restringem reprodução e testes automatizados receberam HTTP 403. |
 | [ProgramaThor](https://programathor.com.br/jobs) | A página aceita filtros, mas as regras publicadas restringem robôs de coleta. |
@@ -177,3 +177,17 @@ Nenhum código desses repositórios foi copiado.
 O filtro exige uma declaração explícita como `PCD` ou `pessoa com deficiência` no título ou na
 descrição. Sem essa indicação, o app não presume elegibilidade. A escolha vale apenas para a busca
 atual e não é gravada no perfil.
+
+## Atualização: Indeed e JSearch
+
+Indeed: consulta somente a página pública de pesquisa no Brasil, com agente QUATI e
+validação do robots.txt. Não acessa detalhes individuais, GraphQL, cookies ou proxies.
+A paginação observada inclui parâmetros proibidos; não é seguida. A coleta para em
+recusas, sem contornar restrições. Teste real: 64 ocorrências, 42 correspondências e
+21 anúncios únicos para assistente administrativo.
+
+JSearch: API de agregação opcional, plano gratuito de 200 requisições mensais com limite
+rígido declarado pelo fornecedor. Uma consulta por cargo; chave cifrada, sem paginação.
+Só são aproveitados links validados de LinkedIn, Indeed e Glassdoor; cobertura depende
+do fornecedor e a autorização de cada portal não foi comprovada. Sem chave de teste,
+integração verificada apenas por testes simulados.

@@ -18,7 +18,8 @@ nem certificação de ausência de malware.
 Os padrões revisados não indicaram um payload malicioso evidente nos trechos inspecionados.
 JobSpy tem dependências adicionais e utiliza mecanismos de proxy/impersonação, inclusive
 uma chave presente no código da interface Indeed. Isso não comprova malware, mas não é
-necessário ao novo fluxo. LinkedIn e Indeed permanecem assistidos, sem coletar cookies ou
+necessário ao novo fluxo. LinkedIn permaneceu assistido; o Indeed foi integrado depois, sob as regras do robots.txt,
+sem coletar cookies ou
 contornar bloqueios. O importador não foi integrado nesta alteração original. Posteriormente, os formatos
 CSV, JSON, JSONL e HTML salvo foram adaptados localmente, sem executar JobSpy.
 

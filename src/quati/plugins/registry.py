@@ -14,8 +14,10 @@ from .ats import (
 from .base import JobPlugin
 from .gupy_mcp import GupyMCPPlugin
 from .himalayas import HimalayasPlugin
+from .indeed_public import IndeedPublicPlugin
 from .inhire import InHirePlugin
 from .jobicy import JobicyPlugin
+from .jsearch import JSearchPlugin
 from .remotar import RemotarPlugin
 from .remoteok import RemoteOKPlugin
 from .remotive import RemotivePlugin
@@ -37,6 +39,7 @@ def build_plugins(
     plugins: list[JobPlugin] = [
         AdzunaPlugin(configuration.adzuna_app_id, configuration.adzuna_app_key),
         InHirePlugin(),
+        IndeedPublicPlugin(),
         JobicyPlugin(),
         RemoteOKPlugin(),
         RemotivePlugin(),
@@ -57,4 +60,6 @@ def build_plugins(
         GupyMCPPlugin(),
         VagasComPlugin(),
     ]
+    if configuration.jsearch_enabled:
+        plugins.append(JSearchPlugin(configuration.jsearch_api_key))
     return {plugin.name: plugin for plugin in plugins}

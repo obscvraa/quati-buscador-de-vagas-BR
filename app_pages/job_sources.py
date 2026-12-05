@@ -1,6 +1,7 @@
+from dataclasses import replace
+
 import streamlit as st
 
-from quati.config import JobSourceConfiguration
 from quati.portals import JOB_PORTALS
 from quati.ui import (
     get_job_source_configuration,
@@ -60,7 +61,10 @@ with st.container(border=True):
 
     if save_adzuna:
         try:
-            updated_sources = JobSourceConfiguration(adzuna_app_id, adzuna_app_key)
+            updated_sources = replace(
+                source_configuration, adzuna_app_id=adzuna_app_id,
+                adzuna_app_key=adzuna_app_key,
+            )
             if not updated_sources.adzuna_enabled:
                 raise ValueError("Informe o App ID e a app key da Adzuna.")
             job_source_configuration_vault().save(
@@ -79,7 +83,9 @@ with st.container(border=True):
         icon=":material/key_off:",
     ):
         try:
-            disabled_sources = JobSourceConfiguration()
+            disabled_sources = replace(
+                source_configuration, adzuna_app_id="", adzuna_app_key="",
+            )
             job_source_configuration_vault().save(
                 disabled_sources,
                 vault_passphrase("sources"),
@@ -87,6 +93,47 @@ with st.container(border=True):
             st.session_state["job_source_configuration"] = disabled_sources
             st.session_state.pop("job_search_automatic_sources", None)
             flash("Adzuna desativada e chaves removidas do cofre.")
+            st.rerun()
+        except (OSError, ValueError) as exc:
+            st.error(str(exc))
+
+with st.container(border=True):
+    st.subheader("JSearch — LinkedIn, Indeed e Glassdoor")
+    st.write(
+        "API de agregação opcional. Use exclusivamente o plano Free, sem cartão, "
+        "com limite de 200 requisições mensais. Não garante cobertura de todos os portais."
+    )
+    st.caption(
+        "A chave fica cifrada localmente. Somente o cargo pesquisado e a região Brasil "
+        "são enviados ao fornecedor. Uma consulta por cargo, sem paginação paga."
+    )
+    st.link_button("Criar chave gratuita JSearch", "https://www.openwebninja.com/api/jsearch")
+    st.write("Ativa" if source_configuration.jsearch_enabled else "Não configurada")
+    with st.form("jsearch_configuration", clear_on_submit=True):
+        jsearch_key = st.text_input("Chave JSearch", type="password", autocomplete="off")
+        free_plan = st.checkbox("Confirmo que a chave está no plano Free com limite rígido.")
+        save_jsearch = st.form_submit_button("Ativar JSearch")
+    if save_jsearch:
+        try:
+            if not free_plan or not jsearch_key.strip():
+                raise ValueError("Informe a chave e confirme o plano gratuito.")
+            configured = replace(source_configuration, jsearch_api_key=jsearch_key)
+            job_source_configuration_vault().save(configured, vault_passphrase("sources"))
+            st.session_state["job_source_configuration"] = configured
+            st.session_state.pop("job_search_automatic_sources", None)
+            st.session_state.pop("job_search_assisted_sources", None)
+            flash("JSearch ativada para as próximas buscas.")
+            st.rerun()
+        except (OSError, ValueError) as exc:
+            st.error(str(exc))
+    if source_configuration.jsearch_enabled and st.button("Desativar JSearch"):
+        try:
+            configured = replace(source_configuration, jsearch_api_key="")
+            job_source_configuration_vault().save(configured, vault_passphrase("sources"))
+            st.session_state["job_source_configuration"] = configured
+            st.session_state.pop("job_search_automatic_sources", None)
+            st.session_state.pop("job_search_assisted_sources", None)
+            flash("JSearch desativada.")
             st.rerun()
         except (OSError, ValueError) as exc:
             st.error(str(exc))

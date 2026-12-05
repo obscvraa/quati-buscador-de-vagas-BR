@@ -17,6 +17,7 @@ _MAX_COMPANIES = 50
 _ID_RE = re.compile(r"^[a-z0-9_]{1,40}$")
 _PORTAL_HOSTS: dict[str, tuple[str, ...]] = {
     "jobicy": ("jobicy.com",),
+    "jsearch": ("openwebninja.com",),
     "remoteok": ("remoteok.com",),
     "remotive": ("remotive.com",),
     "himalayas": ("himalayas.app",),

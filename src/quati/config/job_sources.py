@@ -23,6 +23,7 @@ class JobSourceConfiguration:
 
     adzuna_app_id: str = ""
     adzuna_app_key: str = ""
+    jsearch_api_key: str = ""
 
     def __post_init__(self) -> None:
         app_id = _clean_secret(self.adzuna_app_id, label="App ID da Adzuna")
@@ -31,6 +32,13 @@ class JobSourceConfiguration:
             raise ValueError("Informe o App ID e a app key da Adzuna.")
         object.__setattr__(self, "adzuna_app_id", app_id)
         object.__setattr__(self, "adzuna_app_key", app_key)
+        object.__setattr__(self, "jsearch_api_key", _clean_secret(
+            self.jsearch_api_key, label="Chave JSearch",
+        ))
+
+    @property
+    def jsearch_enabled(self) -> bool:
+        return bool(self.jsearch_api_key)
 
     @property
     def adzuna_enabled(self) -> bool:
@@ -53,9 +61,10 @@ class JobSourceConfigurationVault:
     def save(self, configuration: JobSourceConfiguration, passphrase: str) -> None:
         self._vault.save(
             {
-                "version": 1,
+                "version": 2,
                 "adzuna_app_id": configuration.adzuna_app_id,
                 "adzuna_app_key": configuration.adzuna_app_key,
+                "jsearch_api_key": configuration.jsearch_api_key,
             },
             passphrase,
         )
@@ -63,11 +72,17 @@ class JobSourceConfigurationVault:
     def load(self, passphrase: str) -> JobSourceConfiguration:
         value = self._vault.load(passphrase)
         expected = {"version", "adzuna_app_id", "adzuna_app_key"}
-        if not isinstance(value, dict) or set(value) != expected or value.get("version") != 1:
+        if isinstance(value, dict) and value.get("version") == 2:
+            expected.add("jsearch_api_key")
+        if (
+            not isinstance(value, dict) or set(value) != expected
+            or value.get("version") not in (1, 2)
+        ):
             raise ValueError("Configuração das fontes inválida.")
         if not all(isinstance(value[key], str) for key in expected - {"version"}):
             raise ValueError("Configuração das fontes inválida.")
         return JobSourceConfiguration(
             adzuna_app_id=value["adzuna_app_id"],
             adzuna_app_key=value["adzuna_app_key"],
+            jsearch_api_key=value.get("jsearch_api_key", ""),
         )

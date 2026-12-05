@@ -4,6 +4,9 @@ version: 1
 # Para usar outro arquivo sem alterar o projeto, defina QUATI_SOURCES_FILE.
 # Segredos, tokens e cookies não devem ser colocados aqui.
 portals:
+  jsearch:
+    access_url: https://www.openwebninja.com/api/jsearch
+    search_url: https://api.openwebninja.com/jsearch/search-v2
   remoteok:
     access_url: https://remoteok.com/
     search_url: https://remoteok.com/api

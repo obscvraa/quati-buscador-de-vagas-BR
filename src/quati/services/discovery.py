@@ -30,6 +30,8 @@ from .collector import CollectionResult, JobCollector
 
 SUPPORTED_DISCOVERY_SOURCES = (
     "adzuna",
+    "jsearch",
+    "indeed",
     "empregos",
     "empregando_brasil",
     "solides",
@@ -53,7 +55,6 @@ SUPPORTED_DISCOVERY_SOURCES = (
 SUPPORTED_PARTIAL_SOURCES: tuple[str, ...] = ()
 SUPPORTED_ASSISTED_SOURCES = (
     "linkedin",
-    "indeed",
     "weworkremotely",
     "jobbol",
     "programathor",
@@ -197,6 +198,7 @@ class DiscoveryResult:
 def build_search_targets(request: SearchRequest) -> tuple[SearchTarget, ...]:
     builders = {
         "adzuna": _adzuna_url,
+        "indeed": _indeed_url,
         "empregos": _empregos_url,
         "empregando_brasil": _empregando_brasil_url,
         "solides": _solides_url,
@@ -211,6 +213,13 @@ def build_search_targets(request: SearchRequest) -> tuple[SearchTarget, ...]:
         if source in builders
         for query in request.queries_for(source)
     )
+    if "jsearch" in request.sources:
+        terms = request.roles or (request.keywords,)
+        targets += tuple(
+            SearchTarget("jsearch", portal_endpoint("jsearch", "search_url") + "?" +
+                         urlencode({"query": term + " Brasil"}))
+            for term in terms
+        )
     if "jobicy" in request.sources:
         url = portal_endpoint("jobicy", "search_url") + "?count=50&geo=brazil&order=newest"
         targets += (SearchTarget("jobicy", url, apply_text_filter=True),)
@@ -235,7 +244,6 @@ def build_search_targets(request: SearchRequest) -> tuple[SearchTarget, ...]:
 def build_assisted_search_targets(request: SearchRequest) -> tuple[SearchTarget, ...]:
     builders = {
         "linkedin": _linkedin_assisted_url,
-        "indeed": _indeed_url,
         "weworkremotely": _weworkremotely_url,
         "jobbol": _jobbol_url,
         "programathor": _programathor_url,
@@ -332,7 +340,10 @@ class MultiSourceDiscovery:
                                     r"A fonte pública recusou a (?:consulta|coleta) "
                                     r"\(HTTP \d{3}\)\.",
                                     str(exc),
-                                ) else "A fonte recusou ou não expôs resultados públicos."
+                                ) or str(exc) in {
+                                    "Busca Indeed não permitida pelo robots.txt.",
+                                    "Indeed temporariamente indisponível após recusa de acesso.",
+                                } else "A fonte recusou ou não expôs resultados públicos."
                             ),
                         )
                     )

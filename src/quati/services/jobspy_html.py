@@ -76,10 +76,11 @@ def _indeed_rows(soup: BeautifulSoup) -> list[dict]:
             continue
         rows.append({
             "site": "indeed", "job_url": f"https://br.indeed.com/viewjob?jk={job_id}",
-            "title": _text(card, "h2.jobTitle"),
+            "title": link.get_text(" ", strip=True),
             "company": _text(card, '[data-testid="company-name"], .companyName'),
             "location": _text(card, '[data-testid="text-location"], .companyLocation'),
-            "description": _text(card, ".job-snippet"),
+            "description": _text(card, '[data-testid="job-snippet"], .job-snippet'),
+            "date_posted": _text(card, '[data-testid="myJobsStateDate"], .date'),
         })
     return rows
 

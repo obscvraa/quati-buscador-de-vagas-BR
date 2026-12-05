@@ -74,7 +74,7 @@ RECENCY_LABELS = {
     "30d": "Últimos 30 dias",
     "any": "Qualquer data",
 }
-SEARCH_FORM_VERSION = 12
+SEARCH_FORM_VERSION = 13
 FREE_SEARCH = "Busca livre"
 PROFILE_SEARCH = "Cargos do Perfil"
 LOADING_GIF = Path(__file__).parents[1] / "src" / "quati" / "assets" / "quati-loading.gif"
@@ -113,8 +113,8 @@ def loading_status(label: str):
 
 
 def discarded_jobs_label(count: int) -> str:
-    noun = "vaga descartada" if count == 1 else "vagas descartadas"
-    return f"{count} {noun} por não atender {'ao filtro' if count == 1 else 'aos filtros'}"
+    noun = "ocorrência" if count == 1 else "ocorrências"
+    return f"{count} {noun} sem correspondência com o cargo pesquisado"
 
 
 profile_roles = list(preference_values(profile.target_roles))[:5] if profile else []
@@ -127,9 +127,11 @@ available_automatic_sources = [
     for source in profile_sources
     if source in AUTOMATIC_PORTAL_IDS
     and (source != "adzuna" or source_configuration.adzuna_enabled)
+    and (source != "jsearch" or source_configuration.jsearch_enabled)
     and source
     in {
         "adzuna",
+        "jsearch",
         "jobicy",
         "remoteok",
         "remotive",
@@ -150,7 +152,8 @@ available_automatic_sources = [
 profile_automatic_sources = list(available_automatic_sources)
 # The remaining manual portals are opt-in rather than cluttering every search.
 profile_assisted_sources = [
-    source for source in ("linkedin", "indeed") if source in profile_sources
+    source for source in ("linkedin",) if source in profile_sources
+    and not source_configuration.jsearch_enabled
 ]
 st.session_state.setdefault("job_search_roles", profile_roles)
 st.session_state.setdefault("job_search_automatic_sources", profile_automatic_sources)
@@ -313,6 +316,9 @@ if search:
             message_parts.append(f"{result.inserted} novas encontradas")
         if result.filtered > 0:
             message_parts.append(discarded_jobs_label(result.filtered))
+        duplicates = result.found - unique_count
+        if duplicates > 0:
+            message_parts.append(f"{duplicates} ocorrências repetidas consolidadas")
 
         if details:
             message_parts.append("Fontes: " + ", ".join(details))
@@ -469,7 +475,10 @@ if isinstance(active_search_request, SearchRequest):
             "Nenhuma vaga exibida. Consulte o diagnóstico para distinguir falhas de filtros."
         )
     with results_panel.expander("Diagnóstico da última busca"):
-        st.caption("Totais por consulta podem incluir o mesmo anúncio em diferentes variações.")
+        st.caption(
+            "A coleta verifica apenas o cargo. Os totais por consulta podem repetir anúncios; "
+            "os filtros da tabela são aplicados depois."
+        )
         st.dataframe(st.session_state.get("search_diagnostics", []), hide_index=True)
         reasons = st.session_state.get("search_rejections", {})
         if reasons:

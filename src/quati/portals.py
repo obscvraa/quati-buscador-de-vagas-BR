@@ -33,6 +33,11 @@ class JobPortal:
 
 JOB_PORTALS = (
     JobPortal(
+        "jsearch", "JSearch (LinkedIn, Indeed, Glassdoor)",
+        portal_endpoint("jsearch", "access_url"), "automatic",
+        "API de agregação opcional; exige chave do plano gratuito.",
+    ),
+    JobPortal(
         "remoteok", "Remote OK", portal_endpoint("remoteok", "access_url"), "automatic",
         "Feed oficial de vagas remotas; somente elegibilidade explícita para Brasil.",
     ),
@@ -71,8 +76,8 @@ JOB_PORTALS = (
         "indeed",
         "Indeed",
         portal_endpoint("indeed", "access_url"),
-        "assisted",
-        "Pesquisa no navegador, com a sessão do usuário quando disponível.",
+        "automatic",
+        "Busca pública condicionada ao robots.txt; não acessa páginas individuais.",
     ),
     JobPortal(
         "mindsight",

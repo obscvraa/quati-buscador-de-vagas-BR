@@ -6,6 +6,10 @@ Todas as mudanças relevantes deste projeto são registradas aqui. O formato seg
 
 ## [Não publicado]
 
+- Indeed integrado à coleta automática pela página pública autorizada no robots.txt;
+- mensagens de correspondência por cargo e duplicidade separadas de filtros posteriores;
+- JSearch opcional com chave cifrada do plano gratuito, sem paginação.
+
 - importação local nativa de registros JobSpy (CSV, JSON, JSONL) e HTML salvo de LinkedIn/Indeed;
 - normalização de IDs, links, modalidades, senioridade e remuneração declarada, sem dependências novas.
 - coleta automática concorrente por fonte, com até três workers e consultas sequenciais por fonte.
