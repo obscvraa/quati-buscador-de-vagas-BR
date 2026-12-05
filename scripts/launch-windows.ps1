@@ -33,34 +33,6 @@ function Show-ErrorMessage {
     ) | Out-Null
 }
 
-function Select-AppBrowser {
-    $dialog = New-Object System.Windows.Forms.Form
-    $dialog.Text = "Q.U.A.T.I. - Navegador"
-    $dialog.Width = 340
-    $dialog.Height = 155
-    $dialog.StartPosition = "CenterScreen"
-    $choice = New-Object System.Windows.Forms.ComboBox
-    $choice.DropDownStyle = "DropDownList"
-    $choice.Items.AddRange(@("Padrão do sistema", "Firefox", "Edge"))
-    $choice.SelectedIndex = 0
-    $choice.SetBounds(20, 15, 280, 28)
-    $dialog.Controls.Add($choice)
-    $ok = New-Object System.Windows.Forms.Button
-    $ok.Text = "Abrir"
-    $ok.DialogResult = [System.Windows.Forms.DialogResult]::OK
-    $ok.SetBounds(205, 55, 95, 30)
-    $dialog.Controls.Add($ok)
-    $dialog.AcceptButton = $ok
-    try {
-        if ($dialog.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) {
-            return ""
-        }
-        return @("default", "firefox", "edge")[$choice.SelectedIndex]
-    } finally {
-        $dialog.Dispose()
-    }
-}
-
 function Open-AppBrowser {
     if ($Browser -eq "default") {
         Start-Process $appUrl
@@ -80,12 +52,7 @@ function Open-AppBrowser {
             return
         }
     }
-    Show-ErrorMessage "Navegador escolhido não encontrado. Abra $appUrl manualmente."
-}
-
-if (-not $SkipBrowser -and $Browser -eq "") {
-    $Browser = Select-AppBrowser
-    if ($Browser -eq "") { exit 0 }
+    throw "Navegador escolhido não encontrado. Abra $appUrl manualmente."
 }
 
 function Test-OwnProcess {
@@ -211,6 +178,26 @@ try {
                 throw "Um arquivo local de controle é um link e não pode ser usado com segurança."
             }
         }
+    }
+
+    if (-not $SkipBrowser) {
+        Push-Location $projectRoot
+        try {
+            $selectionArgs = @("-m", "quati.launcher")
+            if ($Browser -ne "") { $selectionArgs += @("--browser", $Browser) }
+            $selection = & $pythonPath @selectionArgs
+            if ($LASTEXITCODE -ne 0) { throw "Não foi possível abrir o seletor inicial." }
+        } finally {
+            Pop-Location
+        }
+        if ([string]::IsNullOrWhiteSpace($selection)) { exit 0 }
+        $parts = $selection -split "`t"
+        if ($parts.Count -ne 2 -or $parts[0] -notmatch '^(default|[0-9a-f]{32})$' -or
+            $parts[1] -notmatch '^(default|firefox|edge)$') {
+            throw "Seleção inválida."
+        }
+        $Browser = $parts[1]
+        $appUrl += "?quati_user=$($parts[0])&quati_browser=$Browser"
     }
 
     $listeners = @(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue)

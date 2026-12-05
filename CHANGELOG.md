@@ -6,6 +6,9 @@ Todas as mudanças relevantes deste projeto são registradas aqui. O formato seg
 
 ## [Não publicado]
 
+- seletor gráfico de usuário e navegador antes de iniciar o servidor, inclusive por atalhos;
+- novo inicializador `iniciar.sh` para WSL/Linux e abertura explícita do navegador escolhido;
+
 - remoção do Keyring, mantendo senha opcional e chave local;
 - usuários locais separados, seleção de Firefox/Edge e configuração inicial guiada;
 - integração das APIs Jobicy e Remote OK com elegibilidade geográfica explícita;

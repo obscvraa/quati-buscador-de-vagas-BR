@@ -33,7 +33,8 @@ o atalho **Q.U.A.T.I.** em `~/.local/share/applications` e um pequeno iniciador 
 
 ## Iniciar e encerrar
 
-- **Iniciar:** abra **Q.U.A.T.I.** no menu de aplicativos.
+- **Iniciar:** abra **Q.U.A.T.I.** no menu de aplicativos ou execute `./iniciar.sh` no projeto.
+  Selecione usuário e navegador na janela inicial antes de confirmar.
 - **Encerrar:** use **Encerrar** no menu; fechar todas as abas também encerra a porta
   após cerca de 10 segundos.
 - **Endereço local:** `http://127.0.0.1:8501`.

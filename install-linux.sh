@@ -47,6 +47,7 @@ for required_file in \
   "$PROJECT_ROOT/pyproject.toml" \
   "$PROJECT_ROOT/uv.lock" \
   "$PROJECT_ROOT/app.py" \
+  "$PROJECT_ROOT/iniciar.sh" \
   "$PROJECT_ROOT/scripts/launch-linux.sh" \
   "$PROJECT_ROOT/src/quati/assets/quati-icon.png"; do
   if [[ ! -f "$required_file" ]]; then
@@ -104,7 +105,7 @@ printf '3/4 Instalando Chromium e bibliotecas do sistema...\n'
 "$UV_BIN" run playwright install --with-deps chromium
 
 printf '4/4 Criando o atalho do aplicativo...\n'
-chmod +x "$PROJECT_ROOT/scripts/launch-linux.sh" "$PROJECT_ROOT/scripts/stop-linux.sh"
+chmod +x "$PROJECT_ROOT/iniciar.sh" "$PROJECT_ROOT/scripts/launch-linux.sh" "$PROJECT_ROOT/scripts/stop-linux.sh"
 
 BIN_DIR="$HOME/.local/bin"
 APPLICATIONS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
@@ -112,7 +113,7 @@ mkdir -p "$BIN_DIR" "$APPLICATIONS_DIR"
 
 LAUNCH_WRAPPER="$BIN_DIR/quati-launch"
 STOP_WRAPPER="$BIN_DIR/quati-stop"
-printf '#!/usr/bin/env bash\nexec %q\n' "$PROJECT_ROOT/scripts/launch-linux.sh" > "$LAUNCH_WRAPPER"
+printf '#!/usr/bin/env bash\nexec %q\n' "$PROJECT_ROOT/iniciar.sh" > "$LAUNCH_WRAPPER"
 chmod 755 "$LAUNCH_WRAPPER"
 
 ICON_PATH="$PROJECT_ROOT/src/quati/assets/quati-icon.png"

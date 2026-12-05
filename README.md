@@ -101,7 +101,8 @@ contém nome de pessoa, empresa, credencial ou dado de busca real.
   <img src="docs/assets/workflow.svg" alt="Fluxo do Q.U.A.T.I.: perfil, busca, comparação, currículo e candidatura" width="100%">
 </p>
 
-1. **Escolha o usuário local ou crie outro.** Escolha o navegador no inicializador; o novo usuário
+1. **Escolha o usuário local ou crie outro.** O inicializador abre uma janela para escolher usuário
+   e navegador antes do aplicativo; o novo usuário
    pode configurar senha, IA, Adzuna e currículo ou pular a configuração inicial. O perfil profissional
    continua opcional para buscar vagas.
 2. **Escolha o modo.** Faça uma busca livre ou use o Perfil para procurar somente vagas com 70% ou
@@ -201,7 +202,7 @@ Perfil, currículos e configurações cifradas, preservando as vagas públicas e
 2. No Explorador de Arquivos, escolha **Extrair tudo**; não execute o app dentro do ZIP.
 3. Mova a pasta extraída para um local permanente, como `Documentos\QUATI`.
 4. Abra `iniciar.cmd` e confirme a instalação apresentada pelo Q.U.A.T.I.
-5. Aguarde a criação do ambiente e dos atalhos. Escolha o navegador ao terminar.
+5. Aguarde a criação do ambiente e dos atalhos. Escolha o usuário e o navegador na janela anterior à abertura do aplicativo.
 
 No primeiro uso, o próprio iniciador prepara uv, Python 3.12, as dependências registradas em
 `uv.lock` e o Chromium usado na coleta e na exportação de PDF. Depois, basta usar o mesmo arquivo
@@ -219,8 +220,9 @@ extraia o ZIP, abra um terminal na pasta extraída e execute:
 bash install-linux.sh
 ```
 
-O instalador explica o que será baixado, pede autorização e cria um atalho para o aplicativo. O
-serviço local encerra automaticamente quando todas as abas do Q.U.A.T.I. são fechadas.
+O instalador explica o que será baixado, pede autorização e cria um atalho para o aplicativo.
+No WSL/Linux, execute `./iniciar.sh` para selecionar usuário e navegador antes de abrir o QUATI.
+O serviço local encerra automaticamente quando todas as abas do Q.U.A.T.I. são fechadas.
 
 [Ver instalação detalhada no Linux](docs/INSTALL_LINUX.md)
 

@@ -11,7 +11,14 @@ from quati.config import (
     JobSourceConfigurationVault,
     Settings,
 )
-from quati.local_users import BROWSERS, create_user, list_users, user_directory
+from quati.local_users import (
+    BROWSERS,
+    base_database_path,
+    create_user,
+    list_users,
+    resolve_launch_user,
+    user_directory,
+)
 from quati.plugins import build_plugins
 from quati.profile import ProfileVault
 from quati.resumes import ResumeVault
@@ -24,17 +31,6 @@ _VAULT_LABELS = {
     "ai": "Inteligência artificial",
     "sources": "Fontes públicas",
 }
-
-
-def base_database_path() -> Path:
-    configured = os.environ.get("QUATI_DB") or os.environ.get("JOBHUNTER_DB")
-    if configured:
-        return Path(configured).resolve()
-    current = Path("data/quati.sqlite3")
-    legacy = Path("data/jobhunterbr.sqlite3")
-    # Mantém instalações existentes acessíveis; instalações novas usam o nome QUATI.
-    return (legacy if legacy.exists() and not current.exists() else current).resolve()
-
 
 
 def database_path() -> Path:
@@ -56,7 +52,7 @@ def render_initial_setup() -> None:
     with st.container(border=True):
         st.subheader("Configuração inicial")
         browser = st.session_state.get("local_user_browser", BROWSERS[0])
-        st.caption(f"Navegador preferido: {browser}. Abra o QUATI nesse navegador.")
+        st.caption(f"Navegador selecionado: {browser}.")
         st.write("Configure apenas o que precisar. Você pode voltar a estas opções depois.")
         st.page_link("app_pages/profile.py", label="Preencher perfil ou importar PDF/DOCX")
         st.page_link("app_pages/resumes.py", label="Adicionar currículo")
@@ -378,11 +374,23 @@ def render_local_session_gate() -> bool:
     ):
         st.image(str(asset_dir / "quati-inicio-scan.gif"))
         users = {user.id: user for user in list_users(base_database_path().parent)}
-        selected = st.selectbox(
-            "Usuário",
-            [*users, "new"],
-            format_func=lambda value: "Novo usuário" if value == "new" else users[value].name,
-        )
+        requested_user = st.query_params.get("quati_user", "")
+        requested_browser = st.query_params.get("quati_browser", "")
+        launch_user = resolve_launch_user(
+            base_database_path().parent, requested_user, requested_browser
+        ) if requested_user else None
+        if launch_user is not None:
+            selected = launch_user.id
+            st.text(f"Usuário: {launch_user.name}")
+            st.caption(f"Navegador selecionado: {launch_user.browser}")
+        else:
+            if requested_user:
+                st.warning("Seleção do inicializador inválida. Escolha o usuário novamente.")
+            selected = st.selectbox(
+                "Usuário",
+                [*users, "new"],
+                format_func=lambda value: "Novo usuário" if value == "new" else users[value].name,
+            )
         new_user = selected == "new"
         st.session_state["local_user_id"] = "default" if new_user else selected
         existing = {
@@ -392,7 +400,7 @@ def render_local_session_gate() -> bool:
             "sources": job_source_configuration_vault().exists(),
             "session": session_verifier().exists(),
         } if not new_user else {}
-        if not new_user:
+        if not new_user and launch_user is None:
             st.caption(f"Navegador preferido: {users[selected].browser}")
         st.html(
             """
@@ -468,7 +476,7 @@ def render_local_session_gate() -> bool:
                     validate_local_passphrase(primary)
                 user = create_user(base_database_path().parent, name, browser)
             else:
-                user = users[selected]
+                user = launch_user or users[selected]
             st.session_state["local_user_id"] = user.id
             st.session_state["local_user_name"] = user.name
             st.session_state["local_user_browser"] = user.browser

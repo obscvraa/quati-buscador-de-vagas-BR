@@ -20,18 +20,6 @@ notify_error() {
   fi
 }
 
-BROWSER_CHOICE="${1:-${QUATI_BROWSER:-}}"
-if [[ -z "$BROWSER_CHOICE" && -t 0 ]]; then
-  printf 'Navegador: [1] Padrão [2] Firefox [3] Edge\n'
-  read -r -p 'Escolha: ' BROWSER_CHOICE
-fi
-case "$BROWSER_CHOICE" in
-  2|firefox) BROWSER_CHOICE=firefox ;;
-  3|edge) BROWSER_CHOICE=edge ;;
-  1|default|"") BROWSER_CHOICE=default ;;
-  *) notify_error 'Escolha default, firefox ou edge.'; exit 1 ;;
-esac
-
 open_app() {
   if [[ "$BROWSER_CHOICE" != default ]]; then
     local candidate
@@ -51,7 +39,7 @@ open_app() {
       fi
     done
     notify_error "Navegador escolhido não encontrado. Abra $APP_URL manualmente."
-    return
+    return 1
   fi
   if command -v xdg-open >/dev/null 2>&1; then
     xdg-open "$APP_URL" >/dev/null 2>&1 &
@@ -86,6 +74,27 @@ if [[ -L "$DATA_DIR" ]] || [[ -L "$PID_FILE" ]] || [[ -L "$SHUTDOWN_REQUEST" ]] 
   notify_error 'A pasta data ou um arquivo de controle é um link e não pode ser usado com segurança.'
   exit 1
 fi
+
+# Always choose both user and browser, including non-interactive desktop shortcuts.
+cd "$PROJECT_ROOT"
+BROWSER_HINT="${1:-${QUATI_BROWSER:-}}"
+case "$BROWSER_HINT" in
+  1) BROWSER_HINT=default ;;
+  2) BROWSER_HINT=firefox ;;
+  3) BROWSER_HINT=edge ;;
+esac
+if ! SELECTION="$("$PYTHON_BIN" -m quati.launcher --browser "$BROWSER_HINT")"; then
+  notify_error 'Não foi possível abrir o seletor de usuários e navegadores.'
+  exit 1
+fi
+[[ -n "$SELECTION" ]] || exit 0
+IFS=$'\t' read -r USER_CHOICE BROWSER_CHOICE <<< "$SELECTION"
+if [[ ! "$USER_CHOICE" =~ ^(default|[0-9a-f]{32})$ ]] ||
+   [[ ! "$BROWSER_CHOICE" =~ ^(default|firefox|edge)$ ]]; then
+  notify_error 'Seleção inválida.'
+  exit 1
+fi
+APP_URL+="?quati_user=$USER_CHOICE&quati_browser=$BROWSER_CHOICE"
 
 if [[ -r "$PID_FILE" ]]; then
   RUNNING_PID="$(tr -d '[:space:]' < "$PID_FILE")"

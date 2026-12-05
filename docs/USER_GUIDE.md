@@ -13,15 +13,17 @@ servidor só encerra depois que a última for fechada.
 
 ## Primeiro acesso
 
-Escolha Firefox, Edge ou o navegador padrão no inicializador. No WSL, execute
-`bash scripts/launch-linux.sh firefox` ou `bash scripts/launch-linux.sh edge`.
+Antes de abrir o navegador, o inicializador exibe uma janela para escolher um usuário existente
+ou criar um novo e selecionar Firefox, Edge ou o navegador padrão. No WSL, execute
+`./iniciar.sh` a partir da pasta do projeto. O servidor só é iniciado após confirmar a seleção.
+Cancelar fecha o seletor sem abrir o navegador.
 Links assistidos e candidaturas abrem no navegador em que o app está sendo usado, aproveitando
 a sessão normal desse navegador sem copiar cookies para o coletor.
 
-Na tela inicial, selecione um usuário existente ou **Novo usuário**. Informe o nome, a preferência
-de navegador e, opcionalmente, uma senha. A configuração inicial orienta o acesso às telas de IA,
+No seletor, escolha **Novo usuário** para informar nome e navegador. Na tela de acesso do
+navegador selecionado, informe uma senha opcional. A configuração inicial orienta o acesso às telas de IA,
 Adzuna, dados pessoais e currículo (PDF/DOCX ou preenchimento manual). É possível pular essa etapa.
-A preferência é exibida no app; escolha o navegador correspondente no inicializador.
+A preferência é sugerida no seletor e pode ser alterada antes de cada abertura.
 Cada usuário novo possui seu próprio banco, cofres e histórico em `data/users/<uuid>/`.
 O usuário padrão mantém os arquivos existentes.
 
