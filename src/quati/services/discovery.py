@@ -35,6 +35,8 @@ SUPPORTED_DISCOVERY_SOURCES = (
     "vagas_com",
     "jobicy",
     "remoteok",
+    "remotive",
+    "himalayas",
     "mindsight",
     "latojobs",
     "inhire",
@@ -49,7 +51,6 @@ SUPPORTED_PARTIAL_SOURCES: tuple[str, ...] = ()
 SUPPORTED_ASSISTED_SOURCES = (
     "linkedin",
     "indeed",
-    "remotive",
     "weworkremotely",
     "jobbol",
     "programathor",
@@ -80,6 +81,8 @@ class SearchRequest:
     work_modes: tuple[str, ...] = ()
     max_distance_km: int = 80
     pcd_only: bool = False
+    include_unknown_metadata: bool = True
+    include_unknown_date: bool = False
 
     def __post_init__(self) -> None:
         keywords = clean_text(self.keywords, max_length=300)
@@ -192,6 +195,15 @@ def build_search_targets(request: SearchRequest) -> tuple[SearchTarget, ...]:
         targets += (SearchTarget(
             "remoteok", portal_endpoint("remoteok", "search_url"), apply_text_filter=True
         ),)
+    if "remotive" in request.sources:
+        targets += (SearchTarget("remotive", portal_endpoint("remotive", "search_url")),)
+    if "himalayas" in request.sources:
+        targets += tuple(
+            SearchTarget("himalayas", portal_endpoint("himalayas", "search_url") + "?" +
+                         urlencode({"q": _remote_query(query), "country": "BR",
+                                    "sort": "recent", "page": 1}))
+            for query in request.queries_for("himalayas")
+        )
     return targets
 
 
@@ -199,7 +211,6 @@ def build_assisted_search_targets(request: SearchRequest) -> tuple[SearchTarget,
     builders = {
         "linkedin": _linkedin_assisted_url,
         "indeed": _indeed_url,
-        "remotive": _remotive_url,
         "weworkremotely": _weworkremotely_url,
         "jobbol": _jobbol_url,
         "programathor": _programathor_url,
@@ -257,10 +268,10 @@ class MultiSourceDiscovery:
                 collection = JobCollector(self.repository, self.browser).collect(
                     plugin,
                     target.url,
-                    job_filter=lambda job: job_matches_result(job, request),
+                    rejection_reason=lambda job: job_rejection_reason(job, request),
                 )
                 results.append(SourceDiscoveryResult(target.source, target.url, collection))
-            except (RuntimeError, ValueError):
+            except (RuntimeError, ValueError) as exc:
                 if target.source != "adzuna":
                     fallbacks[target.source] = SearchTarget(
                         target.source, portal_endpoint(target.source, "access_url"),
@@ -270,7 +281,12 @@ class MultiSourceDiscovery:
                     SourceDiscoveryResult(
                         target.source,
                         target.url,
-                        error="A fonte recusou ou não expôs resultados públicos.",
+                        error=(
+                            str(exc) if re.fullmatch(
+                                r"A fonte pública recusou a (?:consulta|coleta) \(HTTP \d{3}\)\.",
+                                str(exc),
+                            ) else "A fonte recusou ou não expôs resultados públicos."
+                        ),
                     )
                 )
         return DiscoveryResult(
@@ -418,11 +434,6 @@ def _linkedin_assisted_url(request: SearchRequest, query: str) -> str:
     )
 
 
-def _remotive_url(request: SearchRequest, query: str) -> str:
-    del request, query
-    return portal_endpoint("remotive", "access_url")
-
-
 def _weworkremotely_url(request: SearchRequest, query: str) -> str:
     del request, query
     return portal_endpoint("weworkremotely", "access_url")
@@ -443,7 +454,7 @@ def job_matches_search(job: JobInput | JobRecord, request: SearchRequest) -> boo
     """Aplica um escopo uniforme quando o portal ignora parte dos filtros."""
     if request.pcd_only and not job_is_pcd_eligible(job):
         return False
-    if job.source in {"jobicy", "remoteok"}:
+    if job.source in {"jobicy", "remoteok", "remotive", "himalayas"}:
         if job.location not in {"Remoto — Global", "Remoto — América Latina", "Remoto — Brasil"}:
             return False
         return (
@@ -457,6 +468,8 @@ def job_matches_search(job: JobInput | JobRecord, request: SearchRequest) -> boo
     selected_modes = set(request.work_modes)
     if request.remote_only:
         selected_modes = {"Remoto"}
+    elif selected_modes == set(WORK_MODES) and not request.location:
+        selected_modes = set()
 
     if not request.location:
         if not selected_modes:
@@ -467,6 +480,10 @@ def job_matches_search(job: JobInput | JobRecord, request: SearchRequest) -> boo
             and job.source in _REMOTE_FILTERED_SOURCES
         ):
             return True
+        if work_mode == "Não informado":
+            return request.include_unknown_metadata and not request.remote_only and (
+                selected_modes != {"Remoto"}
+            )
         return work_mode in selected_modes
 
     if normalized_key(request.location) in {"brasil", "brazil"}:
@@ -485,38 +502,42 @@ def job_matches_search(job: JobInput | JobRecord, request: SearchRequest) -> boo
         return True
     if selected_modes and not local_modes:
         return False
+    if work_mode == "Não informado" and local_modes and not request.include_unknown_metadata:
+        return False
     if work_mode != "Não informado" and local_modes and work_mode not in local_modes:
         return False
     return _within_search_radius(job.location, request.location, request.max_distance_km)
 
 
-def job_matches_result(job: JobInput | JobRecord, request: SearchRequest) -> bool:
-    """Filtros locais, inclusive quando o portal ignora cargo, data ou senioridade."""
-    if job.source not in request.sources or not job_matches_search(job, request):
-        return False
+def job_rejection_reason(job: JobInput | JobRecord, request: SearchRequest) -> str:
+    """Primeiro filtro que rejeitou o anúncio; string vazia significa aceito."""
+    if job.source not in request.sources:
+        return "Fonte"
     if not job_matches_search_terms(job, request):
-        return False
-    if request.levels and detect_seniority(job) not in request.levels:
-        # O nível desconhecido não confirma a senioridade pedida.
-        if job.source != "jobicy":
-            return False
-        level_text = (
-            normalized_key(job.description.split(". ", 2)[1]) if ". " in job.description else ""
-        )
-        level_map = {"Júnior": ("junior", "entry level"), "Pleno": ("midweight",),
-                     "Sênior": ("senior", "director"), "Estágio": ("internship",)}
-        if not any(
-            label in level_text for level in request.levels for label in level_map[level]
-        ):
-            return False
+        return "Cargo/palavras"
+    if request.pcd_only and not job_is_pcd_eligible(job):
+        return "PCD"
+    if not job_matches_search(job, request):
+        return "Local/modalidade"
+    level = detect_seniority(job)
+    if request.levels and level not in request.levels:
+        if level != "Não informado":
+            return "Nível incompatível"
+        if not request.include_unknown_metadata:
+            return "Nível não informado"
     if request.recency != "any":
-        published = publication_datetime(job.published_at)
+        # Himalayas publishes last-update timestamps; mark them separately in the UI.
+        published = publication_datetime(job.published_at or job.updated_at)
         if published is None:
-            return False
+            return "" if request.include_unknown_date else "Data não informada"
         now = datetime.now(UTC)
         if not now - timedelta(seconds=int(_RECENCY_SECONDS[request.recency])) <= published <= now:
-            return False
-    return True
+            return "Fora do período"
+    return ""
+
+
+def job_matches_result(job: JobInput | JobRecord, request: SearchRequest) -> bool:
+    return not job_rejection_reason(job, request)
 
 
 def job_is_pcd_eligible(job: JobInput | JobRecord) -> bool:
@@ -527,12 +548,38 @@ def job_matches_search_terms(job: JobInput | JobRecord, request: SearchRequest) 
     """Filtra páginas inteiras de empresas sem exigir coincidência literal perfeita."""
     title = normalized_key(job.title)
     text = normalized_key(f"{job.title} {job.description[:8_000]}")
+    remote = job.source in {"jobicy", "remoteok", "remotive", "himalayas"}
     role_matches = not request.roles or any(
         _query_similarity(role, title) >= 0.6 or _query_similarity(role, text) >= 0.75
-        for role in request.roles
+        for original in request.roles
+        for role in ((original, _remote_query(original)) if remote else (original,))
     )
-    keyword_matches = not request.keywords or _query_similarity(request.keywords, text) >= 0.6
+    keyword_matches = not request.keywords or any(
+        _query_similarity(keyword, text) >= 0.6
+        for keyword in (
+            (request.keywords, _remote_query(request.keywords)) if remote else (request.keywords,)
+        )
+    )
     return role_matches and keyword_matches
+
+
+_REMOTE_ROLE_ALIASES = {
+    "assistente administrativo": "administrative assistant",
+    "auxiliar administrativo": "administrative assistant",
+    "analista de seguranca da informacao": "information security analyst",
+    "analista de seguranca": "security analyst",
+    "analista de suporte": "support analyst",
+    "atendimento ao cliente": "customer support",
+    "analista financeiro": "financial analyst",
+}
+
+
+def _remote_query(value: str) -> str:
+    key = normalized_key(value)
+    for phrase, translation in sorted(_REMOTE_ROLE_ALIASES.items(), key=lambda item: -len(item[0])):
+        if key == phrase or key.startswith(phrase + " "):
+            return translation + key[len(phrase):]
+    return value
 
 
 def _query_similarity(query: str, text: str) -> float:
@@ -552,10 +599,10 @@ def _query_similarity(query: str, text: str) -> float:
 
 def _work_mode(job: JobInput | JobRecord) -> str:
     text = normalized_key(f"{job.location} {job.title} {job.description[:2_000]}")
-    if _REMOTE_RE.search(text):
-        return "Remoto"
     if _HYBRID_RE.search(text):
         return "Híbrido"
+    if _REMOTE_RE.search(text):
+        return "Remoto"
     if _ONSITE_RE.search(text):
         return "Presencial"
     return "Não informado"

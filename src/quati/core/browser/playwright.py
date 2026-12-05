@@ -134,7 +134,9 @@ class PlaywrightBrowser:
             ) as client:
                 with client.stream("GET", safe_url, headers=request_headers) as response:
                     if response.is_redirect or response.status_code >= 400:
-                        raise RuntimeError("A fonte pública recusou a consulta.")
+                        raise RuntimeError(
+                            f"A fonte pública recusou a consulta (HTTP {response.status_code})."
+                        )
                     content_type = response.headers.get("content-type", "").lower()
                     if "json" not in content_type:
                         raise ValueError("A fonte não retornou JSON público.")
@@ -179,6 +181,7 @@ class PlaywrightBrowser:
         safe_host = urlsplit(safe_url).hostname or ""
         validate_public_hostname_resolution(safe_host)
         try:
+            from playwright.sync_api import Error as PlaywrightError
             from playwright.sync_api import sync_playwright
         except ImportError as exc:  # pragma: no cover - depende da instalação local
             raise RuntimeError("Instale a dependência Playwright antes de coletar vagas.") from exc
@@ -220,9 +223,13 @@ class PlaywrightBrowser:
                 page.route("**/*", route_request)
                 response = page.goto(safe_url, wait_until="domcontentloaded")
                 if response is not None and response.status >= 400:
-                    raise RuntimeError("A fonte pública recusou a coleta.")
+                    raise RuntimeError(
+                        f"A fonte pública recusou a coleta (HTTP {response.status})."
+                    )
                 validate_public_https_url(page.url, allowed_hosts)
                 return action(page)
+            except PlaywrightError as exc:
+                raise RuntimeError("Falha de navegação na fonte pública.") from exc
             finally:
                 context.close()
                 browser.close()

@@ -687,11 +687,8 @@ class GupyPlugin(PublicStructuredPlugin):
         safe_url = validate_public_https_url(entry_url, self.allowed_hosts)
         parsed = urlsplit(safe_url)
         if "employability-portal.gupy.io" in (parsed.hostname or ""):
-            try:
-                payload = browser.fetch_json(safe_url, allowed_hosts=self.allowed_hosts)
-                return self.parse_payload(payload)
-            except (RuntimeError, ValueError):
-                pass
+            payload = browser.fetch_json(safe_url, allowed_hosts=self.allowed_hosts)
+            return self.parse_payload(payload)
         html = browser.fetch_html(
             safe_url,
             allowed_hosts=self.allowed_hosts,

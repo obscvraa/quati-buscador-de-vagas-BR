@@ -41,8 +41,12 @@ JOB_PORTALS = (
         "API oficial de vagas remotas, elegibilidade Brasil, América Latina ou global.",
     ),
     JobPortal(
-        "remotive", "Remotive", portal_endpoint("remotive", "access_url"), "assisted",
-        "Pesquisa internacional no navegador, sem coleta automática.",
+        "remotive", "Remotive", portal_endpoint("remotive", "access_url"), "automatic",
+        "Feed oficial com atraso de 24 horas; atribuição e candidatura no Remotive.",
+    ),
+    JobPortal(
+        "himalayas", "Himalayas", portal_endpoint("himalayas", "access_url"), "automatic",
+        "API oficial de pesquisa por cargo e elegibilidade Brasil.",
     ),
     JobPortal(
         "weworkremotely", "We Work Remotely",

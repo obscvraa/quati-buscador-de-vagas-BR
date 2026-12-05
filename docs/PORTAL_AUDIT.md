@@ -1,6 +1,6 @@
 # Catálogo e auditoria de fontes
 
-Revisão: 3 de dezembro de 2026.
+Revisão: 4 de dezembro de 2026.
 
 Este é o catálogo conhecido do projeto, não uma promessa de cobrir todos os sites existentes. Ele
 reúne portais brasileiros, agregadores e plataformas de recrutamento já citados ou avaliados. Uma
@@ -37,9 +37,48 @@ do navegador não são usados pelos coletores.
 |---|---|---|
 | [Jobicy](https://jobicy.com/jobs) | API oficial de vagas públicas | três páginas por consulta e cache de uma hora |
 | [Remote OK](https://remoteok.com/) | feed JSON oficial com atribuição e link original | até 200 anúncios e cache de uma hora |
+| [Remotive](https://remotive.com/remote-jobs/api) | API pública para exibição local com fonte e link | cache em memória de seis horas; anúncios com atraso de 24 horas |
+| [Himalayas](https://himalayas.app/docs/remote-jobs-api) | API pública de busca por cargo e país | três páginas de até 20 anúncios por consulta; cache em memória de uma hora |
 
 Apenas regiões explicitamente globais, latino-americanas ou brasileiras são aceitas.
 Regiões restritas ou indefinidas não são apresentadas como elegíveis ao Brasil.
+
+## Diagnóstico de 4 de dezembro de 2026
+
+Reprodução de busca livre por assistente administrativo, Brasil inteiro, Pleno/Sênior,
+todas as modalidades, últimos sete dias, com banco temporário. O filtro anterior rejeitava
+modalidades e níveis não informados; com todas as modalidades selecionadas nenhuma modalidade
+é exigida. Nível não informado pode ser incluído explicitamente, sem atribuir uma senioridade.
+Datas desconhecidas seguem excluídas por padrão quando há período definido.
+
+Depois da correção: 1.006 anúncios recebidos após deduplicação por identificador de cada
+coleta; 91 aprovados (20 Empregos.com.br, 35 Empregando Brasil, 13 Mindsight, 23 Himalayas)
+antes da deduplicação entre fontes e de outros filtros da interface.
+Motivos dos 915 descartes: 845 cargo/palavras, 52 fora do período, 12 data não informada,
+6 nível incompatível. Os totais são instantâneos, não garantias de vagas ainda abertas.
+
+Sólides e Vagas.com responderam HTTP 403; o fallback anterior da Gupy respondeu HTTP 404.
+O conector Gupy não tenta mais interpretar uma resposta de API recusada como HTML.
+Páginas públicas de empresas Gupy continuam independentes.
+
+Himalayas informa a última atualização separadamente da publicação. O campo de expiração
+é respeitado, e o anúncio expirado sai da listagem de busca. A integração local preserva
+o link da API e a atribuição; não republica os dados para outros agregadores.
+Remotive também exige atribuição e veda repasse a sites de terceiros.
+
+### Integrações externas revisadas
+
+- [Jooble Brasil](https://br.jooble.org/api/about): REST API oficial com chave regional;
+  o plano gratuito documenta 100 requisições diárias por chave. É candidato para ampliação
+  nacional, ainda sem conector ou credencial de teste.
+- [LinkedIn](https://www.linkedin.com/legal/user-agreement): o login do candidato não
+  autoriza raspagem; a Job Posting API atende integrações autorizadas de publicação.
+- [Indeed](https://docs.indeed.com/): plugin Publisher e APIs de parceiros dependem do
+  escopo autorizado, não são uma API de busca irrestrita para o candidato.
+- [Gupy](https://developers.gupy.io/v2.0): APIs oficiais requerem credenciais da empresa
+  cliente; não usar tokens internos do portal de candidatos como API pública.
+- JobSpy e serviços de scraping de terceiros não substituem autorização da fonte.
+  Não se reutilizam cookies de login, proxies de evasão ou endpoints privados.
 
 ## Diagnóstico de 3 de dezembro de 2026
 
@@ -88,7 +127,7 @@ até nova validação; o coletor não tenta descobrir identificadores ocultos.
 |---|---|
 | [LinkedIn](https://www.linkedin.com/jobs/) | Abre a pesquisa no navegador do usuário; não usa a API guest para coleta. |
 | [Indeed](https://br.indeed.com/) | Abre a pesquisa no navegador; coleta automática desativada. |
-| [Remotive](https://remotive.com/remote-jobs) e [We Work Remotely](https://weworkremotely.com/) | Abrem o portal original; não importam anúncios. |
+| [We Work Remotely](https://weworkremotely.com/api-terms-and-guidelines) | A API restringe serviços de busca de vagas; autorização necessária para a coleta nesse escopo. |
 | [Jobbol](https://www.jobbol.com.br/) | O `robots.txt` aceita páginas de cargos, mas os [termos](https://www.jobbol.com.br/termos-uso) restringem reprodução e testes automatizados receberam HTTP 403. |
 | [ProgramaThor](https://programathor.com.br/jobs) | A página aceita filtros, mas as regras publicadas restringem robôs de coleta. |
 | [BNE](https://www.bne.com.br/) | Os termos não permitem ferramentas para coletar dados do site. |

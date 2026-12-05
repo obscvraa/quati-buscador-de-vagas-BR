@@ -132,8 +132,8 @@ contém nome de pessoa, empresa, credencial ou dado de busca real.
 | **Busca automática geral** | Adzuna, Gupy, Mindsight, Lato Jobs, Vagas.com, Sólides, InHire, Empregos.com.br e Empregando Brasil |
 | **API pública por empresa** | Greenhouse, Lever, SmartRecruiters, Ashby, Recruitee e Workable |
 | **Página pública específica** | Workday |
-| **APIs remotas internacionais** | Jobicy e Remote OK (Brasil, América Latina ou global explícito) |
-| **Busca assistida** | LinkedIn, Indeed, Jobbol, ProgramaThor, BNE, Remotive e We Work Remotely |
+| **APIs remotas internacionais** | Jobicy, Remote OK, Remotive e Himalayas (Brasil, América Latina ou global explícito) |
+| **Busca assistida** | LinkedIn, Indeed, Jobbol, ProgramaThor, BNE e We Work Remotely |
 | **Abertura no navegador** | GeekHunter, Glassdoor, Catho e demais fontes catalogadas sem conector autorizado |
 
 Cada fonte passa por uma análise de páginas públicas, termos, `robots.txt`, limites e estabilidade.

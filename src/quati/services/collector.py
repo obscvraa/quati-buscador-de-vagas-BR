@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
@@ -18,6 +19,7 @@ class CollectionResult:
     run_id: int
     filtered: int = 0
     job_ids: tuple[int, ...] = ()
+    rejection_counts: tuple[tuple[str, int], ...] = ()
 
 
 class JobCollector:
@@ -31,6 +33,7 @@ class JobCollector:
         entry_url: str,
         *,
         job_filter: Callable[[JobInput], bool] | None = None,
+        rejection_reason: Callable[[JobInput], str] | None = None,
     ) -> CollectionResult:
         safe_entry_url = plugin.prepare_entry_url(entry_url)
         run = self.repository.start_run(plugin.name, safe_entry_url)
@@ -43,11 +46,16 @@ class JobCollector:
             collected_jobs = list(
                 {(job.source, job.external_id): job for job in collected_jobs}.values()
             )
-            jobs = (
-                [job for job in collected_jobs if job_filter(job)]
-                if job_filter is not None
-                else collected_jobs
-            )
+            rejected: Counter[str] = Counter()
+            jobs = []
+            for job in collected_jobs:
+                reason = rejection_reason(job) if rejection_reason else ""
+                if not reason and job_filter is not None and not job_filter(job):
+                    reason = "Filtro"
+                if reason:
+                    rejected[reason] += 1
+                else:
+                    jobs.append(job)
             outcomes = [self.repository.upsert_with_result(job, run_id=run.id) for job in jobs]
             for job, outcome in zip(jobs, outcomes, strict=True):
                 if outcome.inserted:
@@ -69,6 +77,8 @@ class JobCollector:
             self.repository.finish_run(
                 run.id,
                 found_count=len(jobs),
+                collected_count=len(collected_jobs),
+                rejection_counts=dict(rejected),
                 inserted_count=inserted,
                 updated_count=updated,
             )
@@ -79,6 +89,7 @@ class JobCollector:
                 run_id=run.id,
                 filtered=len(collected_jobs) - len(jobs),
                 job_ids=tuple(outcome.job_id for outcome in outcomes),
+                rejection_counts=tuple(rejected.items()),
             )
         except Exception as exc:
             self.repository.finish_run(run.id, error_message=str(exc))

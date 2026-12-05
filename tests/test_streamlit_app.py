@@ -146,6 +146,8 @@ def test_profile_and_jobs_pages_render_with_preferences(tmp_path, monkeypatch) -
         "Empresa",
         "Local",
         "Fonte",
+        "Nível",
+        "Modalidade",
         "Publicação",
     ]
     frame = jobs_page.dataframe[-1].value

@@ -12,6 +12,10 @@ portals:
     search_url: https://jobicy.com/api/jobs
   remotive:
     access_url: https://remotive.com/remote-jobs
+    search_url: https://remotive.com/api/remote-jobs
+  himalayas:
+    access_url: https://himalayas.app/jobs
+    search_url: https://himalayas.app/jobs/api/search
   weworkremotely:
     access_url: https://weworkremotely.com/remote-jobs
   gupy:

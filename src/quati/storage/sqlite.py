@@ -42,6 +42,8 @@ class CollectionRun:
     inserted_count: int
     updated_count: int
     error_message: str
+    collected_count: int | None = None
+    rejection_counts: dict[str, int] | None = None
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> CollectionRun:
@@ -58,6 +60,8 @@ class CollectionRun:
             inserted_count=row["inserted_count"],
             updated_count=row["updated_count"],
             error_message=row["error_message"],
+            collected_count=row["collected_count"],
+            rejection_counts=json.loads(row["rejection_counts"]),
         )
 
 
@@ -196,6 +200,8 @@ class SQLiteJobRepository:
             self._ensure_column("jobs", "status", "TEXT NOT NULL DEFAULT 'active'")
             self._ensure_column("jobs", "last_run_id", "INTEGER")
             self._ensure_column("jobs", "dedupe_key", "TEXT NOT NULL DEFAULT ''")
+            self._ensure_column("jobs", "updated_at", "TEXT NOT NULL DEFAULT ''")
+            self._ensure_column("jobs", "expires_at", "TEXT NOT NULL DEFAULT ''")
             self._connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS collection_runs (
@@ -212,6 +218,8 @@ class SQLiteJobRepository:
                 )
                 """
             )
+            self._ensure_column("collection_runs", "collected_count", "INTEGER")
+            self._ensure_column("collection_runs", "rejection_counts", "TEXT NOT NULL DEFAULT '{}'")
             self._connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS job_revisions (
@@ -337,6 +345,8 @@ class SQLiteJobRepository:
         inserted_count: int = 0,
         updated_count: int = 0,
         error_message: str = "",
+        collected_count: int | None = None,
+        rejection_counts: dict[str, int] | None = None,
     ) -> CollectionRun:
         status = "failed" if error_message else "completed"
         with self._connection:
@@ -344,7 +354,8 @@ class SQLiteJobRepository:
                 """
                 UPDATE collection_runs
                 SET status = ?, completed_at = ?, found_count = ?, inserted_count = ?,
-                    updated_count = ?, error_message = ?
+                    updated_count = ?, error_message = ?, collected_count = ?,
+                    rejection_counts = ?
                 WHERE id = ? AND status = 'running'
                 """,
                 (
@@ -354,6 +365,8 @@ class SQLiteJobRepository:
                     max(inserted_count, 0),
                     max(updated_count, 0),
                     clean_text(error_message, max_length=500),
+                    collected_count,
+                    json.dumps(rejection_counts or {}, ensure_ascii=False),
                     run_id,
                 ),
             )
@@ -384,7 +397,10 @@ class SQLiteJobRepository:
     @_serialized
     def upsert_with_result(self, job: JobInput, *, run_id: int | None = None) -> UpsertResult:
         timestamp = utc_now().isoformat()
-        tracked_fields = ("title", "company", "location", "url", "description", "published_at")
+        tracked_fields = (
+            "title", "company", "location", "url", "description", "published_at",
+            "updated_at", "expires_at",
+        )
         with self._connection:
             existing = self._connection.execute(
                 "SELECT * FROM jobs WHERE source = ? AND external_id = ?",
@@ -396,8 +412,8 @@ class SQLiteJobRepository:
                     INSERT INTO jobs (
                         source, external_id, title, company, location, url, description,
                         published_at, content_hash, dedupe_key, status, last_run_id,
-                        first_seen_at, last_seen_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)
+                        first_seen_at, last_seen_at, updated_at, expires_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?)
                     """,
                     (
                         job.source,
@@ -413,6 +429,8 @@ class SQLiteJobRepository:
                         run_id,
                         timestamp,
                         timestamp,
+                        job.updated_at,
+                        job.expires_at,
                     ),
                 )
                 return UpsertResult(job_id=cursor.lastrowid, inserted=True, updated=False)
@@ -426,7 +444,7 @@ class SQLiteJobRepository:
                 UPDATE jobs
                 SET title = ?, company = ?, location = ?, url = ?, description = ?,
                     published_at = ?, content_hash = ?, dedupe_key = ?, status = 'active',
-                    last_run_id = ?, last_seen_at = ?
+                    last_run_id = ?, last_seen_at = ?, updated_at = ?, expires_at = ?
                 WHERE id = ?
                 """,
                 (
@@ -440,6 +458,8 @@ class SQLiteJobRepository:
                     job.dedupe_key,
                     run_id,
                     timestamp,
+                    job.updated_at,
+                    job.expires_at,
                     existing["id"],
                 ),
             )
@@ -701,9 +721,10 @@ class SQLiteJobRepository:
             cursor = self._connection.execute(
                 """
                 UPDATE jobs SET status = 'archived'
-                WHERE status = 'active' AND last_seen_at < ?
+                WHERE status = 'active' AND (last_seen_at < ?
+                    OR (expires_at != '' AND expires_at <= ?))
                 """,
-                (cutoff.isoformat(),),
+                (cutoff.isoformat(), (now or utc_now()).isoformat()),
             )
         return max(cursor.rowcount, 0)
 
@@ -772,7 +793,8 @@ class SQLiteJobRepository:
                     "SELECT * FROM jobs ORDER BY last_seen_at DESC LIMIT ?",
                     (safe_limit,),
                 ).fetchall()
-        return [JobRecord.from_row(row) for row in rows]
+        return [JobRecord.from_row(row) for row in rows
+                if not row["expires_at"] or row["expires_at"] > utc_now().isoformat()]
 
     @_serialized
     def list_jobs_by_ids(self, job_ids: tuple[int, ...]) -> list[JobRecord]:
@@ -784,7 +806,10 @@ class SQLiteJobRepository:
                 "SELECT * FROM jobs WHERE id IN (SELECT value FROM json_each(?))",
                 (json.dumps(chunk),),
             ).fetchall()
-            records.extend(JobRecord.from_row(row) for row in rows)
+            records.extend(
+                JobRecord.from_row(row) for row in rows
+                if not row["expires_at"] or row["expires_at"] > utc_now().isoformat()
+            )
         return records
 
     @_serialized

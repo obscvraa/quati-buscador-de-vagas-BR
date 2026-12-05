@@ -127,6 +127,8 @@ class JobInput:
     url: str
     description: str = ""
     published_at: str = ""
+    updated_at: str = ""
+    expires_at: str = ""
 
     def __post_init__(self) -> None:
         source = clean_text(self.source, max_length=32).lower()
@@ -151,12 +153,19 @@ class JobInput:
         object.__setattr__(self, "url", url)
         object.__setattr__(self, "description", clean_text(self.description, max_length=50_000))
         object.__setattr__(self, "published_at", clean_text(self.published_at, max_length=100))
+        for field in ("updated_at", "expires_at"):
+            value = getattr(self, field)
+            date = publication_datetime(value)
+            if value and date is None:
+                raise ValueError("Data de atualização ou expiração inválida.")
+            object.__setattr__(self, field, date.isoformat() if date else "")
 
     @property
     def content_hash(self) -> str:
-        content = "\x1f".join(
-            (self.title, self.company, self.location, self.description, self.published_at)
-        )
+        fields = (self.title, self.company, self.location, self.description, self.published_at)
+        if self.updated_at or self.expires_at:
+            fields += (self.updated_at, self.expires_at)
+        content = "\x1f".join(fields)
         return sha256(content.encode("utf-8")).hexdigest()
 
     @property
@@ -178,6 +187,8 @@ class JobRecord:
     status: str
     first_seen_at: datetime
     last_seen_at: datetime
+    updated_at: str = ""
+    expires_at: str = ""
 
     @classmethod
     def from_row(cls, row: object) -> JobRecord:
@@ -194,6 +205,8 @@ class JobRecord:
             status=row["status"],
             first_seen_at=datetime.fromisoformat(row["first_seen_at"]),
             last_seen_at=datetime.fromisoformat(row["last_seen_at"]),
+            updated_at=row["updated_at"],
+            expires_at=row["expires_at"],
         )
 
 

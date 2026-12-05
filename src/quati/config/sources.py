@@ -19,6 +19,7 @@ _PORTAL_HOSTS: dict[str, tuple[str, ...]] = {
     "jobicy": ("jobicy.com",),
     "remoteok": ("remoteok.com",),
     "remotive": ("remotive.com",),
+    "himalayas": ("himalayas.app",),
     "weworkremotely": ("weworkremotely.com",),
     "gupy": ("gupy.io", "portal.gupy.io", "employability-portal.gupy.io"),
     "linkedin": ("linkedin.com", "www.linkedin.com"),

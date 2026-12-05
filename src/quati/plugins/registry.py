@@ -12,9 +12,11 @@ from .ats import (
     WorkablePublicPlugin,
 )
 from .base import JobPlugin
+from .himalayas import HimalayasPlugin
 from .inhire import InHirePlugin
 from .jobicy import JobicyPlugin
 from .remoteok import RemoteOKPlugin
+from .remotive import RemotivePlugin
 from .structured import (
     EmpregandoBrasilPlugin,
     EmpregosPlugin,
@@ -36,6 +38,8 @@ def build_plugins(
         InHirePlugin(),
         JobicyPlugin(),
         RemoteOKPlugin(),
+        RemotivePlugin(),
+        HimalayasPlugin(),
         GreenhouseAPIPlugin(),
         LeverAPIPlugin(),
         WorkdayPlugin(),
@@ -49,6 +53,6 @@ def build_plugins(
         MindsightPlugin(),
         LatoJobsPlugin(),
         GupyPlugin(),
-                VagasComPlugin(),
+        VagasComPlugin(),
     ]
     return {plugin.name: plugin for plugin in plugins}

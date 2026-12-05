@@ -44,6 +44,21 @@ Se perder a senha, abra **Esqueci a senha** na primeira tela. Não há senha mes
 apaga somente Perfil, currículos e configurações cifradas para permitir um novo começo. Vagas
 públicas e histórico no SQLite são preservados.
 
+## Filtros e diagnóstico da busca
+
+Selecionar todas as modalidades significa não restringir por modalidade. Na busca livre,
+a opção **Incluir vagas sem nível ou modalidade informados** vem marcada. Um nível
+explicitamente incompatível continua sendo excluído. A busca somente remota não presume
+que uma modalidade desconhecida seja remota.
+
+O período considera a publicação ou a última atualização declarada pela fonte; a tabela
+diferencia as duas. Se desejar manter anúncios sem data verificável, marque
+**Incluir vagas sem data da fonte**. Não são inventadas datas nem níveis.
+
+Em **Diagnóstico da última busca**, consulte anúncios coletados, aprovados, falhas e motivos
+de descarte. O histórico guarda os mesmos dados para buscas novas. Anúncios vindos de uma
+API ou página pública ainda podem expirar antes de o usuário abrir o link.
+
 ## Fluxo do aplicativo
 
 ```mermaid

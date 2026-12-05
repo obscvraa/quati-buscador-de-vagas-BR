@@ -6,6 +6,12 @@ Todas as mudanças relevantes deste projeto são registradas aqui. O formato seg
 
 ## [Não publicado]
 
+- correção do filtro de todas as modalidades e opção explícita para metadados desconhecidos;
+- diagnóstico por fonte e persistência dos motivos de descarte no histórico;
+- Remotive e Himalayas via APIs públicas, datas de atualização e expiração separadas;
+- menos links assistidos selecionados por padrão, códigos HTTP nas falhas e sem fallback
+  redundante da API Gupy para HTML;
+
 - seletor gráfico de usuário e navegador antes de iniciar o servidor, inclusive por atalhos;
 - novo inicializador `iniciar.sh` para WSL/Linux e abertura explícita do navegador escolhido;
 

@@ -11,6 +11,7 @@ st.caption(
 )
 
 st.subheader("Buscas realizadas")
+st.caption("Coletadas e motivos só aparecem para buscas feitas após a atualização.")
 runs = repository.list_runs(limit=100)
 if runs:
     st.dataframe(
@@ -19,7 +20,15 @@ if runs:
                 "Início": run.started_at.strftime("%d/%m/%Y %H:%M UTC"),
                 "Fonte": safe_table_text(run.source),
                 "Status": safe_table_text(run.status),
-                "Encontradas": run.found_count,
+                "Coletadas": run.collected_count,
+                "Aprovadas": run.found_count,
+                "Descartadas": (
+                    run.collected_count - run.found_count
+                    if run.collected_count is not None else None
+                ),
+                "Motivos": " · ".join(
+                    f"{key}: {value}" for key, value in (run.rejection_counts or {}).items()
+                ),
                 "Novas": run.inserted_count,
                 "Atualizadas": run.updated_count,
                 "Erro": safe_table_text(run.error_message),

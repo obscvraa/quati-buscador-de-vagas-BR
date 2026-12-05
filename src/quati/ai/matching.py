@@ -230,8 +230,7 @@ def _normalized_tokens(text: str) -> set[str]:
 
 def detect_seniority(job: JobRecord) -> str:
     title = normalized_key(job.title)
-    text = normalized_key(f"{job.title} {job.description[:2_000]}")
-    if re.search(r"\b(estagi(?:o|ario|aria)|intern(?:ship)?)\b", text):
+    if re.search(r"\b(estagi(?:o|ario|aria)|intern(?:ship)?)\b", title):
         return "Estágio"
     if re.search(r"\b(junior|jr)\b", title) or re.search(r"\bnivel\s+i\b", title):
         return "Júnior"
@@ -241,15 +240,32 @@ def detect_seniority(job: JobRecord) -> str:
         r"\bnivel\s+iii\b", title
     ):
         return "Sênior"
+    if job.source in {"jobicy", "himalayas"}:
+        # These official API adapters prepend source-declared level, not inferred prose.
+        match = re.match(r"^Elegibilidade declarada: .*?\. Nível: ([^.]*?)\.", job.description)
+        if match:
+            level = normalized_key(match.group(1))
+            if re.search(r"\b(junior|entry level)\b", level):
+                return "Júnior"
+            if re.search(r"\b(midweight|mid level|middle|pleno)\b", level):
+                return "Pleno"
+            if re.search(r"\b(senior|director|executive)\b", level):
+                return "Sênior"
+            if re.search(r"\b(intern|internship)\b", level):
+                return "Estágio"
     return "Não informado"
 
 
 def detect_work_mode(job: JobRecord) -> str:
-    text = normalized_key(f"{job.location} {job.title} {job.description[:2_000]}")
-    if re.search(r"\b(remoto|remote|home office|teletrabalho)\b", text):
+    if job.source in {"jobicy", "remoteok", "remotive", "himalayas"} and job.location.startswith(
+        "Remoto — "
+    ):
         return "Remoto"
+    text = normalized_key(f"{job.location} {job.title} {job.description[:2_000]}")
     if re.search(r"\b(hibrido|hybrid)\b", text):
         return "Híbrido"
+    if re.search(r"\b(remoto|remote|home office|teletrabalho)\b", text):
+        return "Remoto"
     if re.search(r"\b(presencial|on site|onsite)\b", text):
         return "Presencial"
     return "Não informado"

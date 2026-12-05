@@ -1,5 +1,5 @@
 import sqlite3
-from collections import defaultdict
+from collections import Counter, defaultdict
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -74,7 +74,7 @@ RECENCY_LABELS = {
     "30d": "Últimos 30 dias",
     "any": "Qualquer data",
 }
-SEARCH_FORM_VERSION = 8
+SEARCH_FORM_VERSION = 10
 FREE_SEARCH = "Busca livre"
 PROFILE_SEARCH = "Compatíveis com o Perfil"
 PROFILE_COMPATIBILITY_FLOOR = 70
@@ -141,6 +141,8 @@ available_automatic_sources = [
         "adzuna",
         "jobicy",
         "remoteok",
+        "remotive",
+        "himalayas",
         "solides",
         "empregos",
         "empregando_brasil",
@@ -154,8 +156,9 @@ available_automatic_sources = [
     }
 ]
 profile_automatic_sources = list(available_automatic_sources)
+# The remaining manual portals are opt-in rather than cluttering every search.
 profile_assisted_sources = [
-    source for source in profile_sources if source not in AUTOMATIC_PORTAL_IDS
+    source for source in ("linkedin", "indeed") if source in profile_sources
 ]
 st.session_state.setdefault("job_search_roles", profile_roles)
 st.session_state.setdefault("job_search_levels", [])
@@ -306,10 +309,21 @@ with filters_panel.container(border=True):
             st.caption("Sem localização, a busca considera o Brasil inteiro.")
 
     recency = st.selectbox(
-        "Período",
+        "Período (publicação ou atualização da fonte)",
         list(RECENCY_LABELS),
         format_func=RECENCY_LABELS.get,
         index=1,
+    )
+    include_unknown_metadata = st.checkbox(
+        "Incluir vagas sem nível ou modalidade informados",
+        value=not profile_mode,
+        key=f"unknown_metadata_{profile_mode}",
+        help="Mantém anúncios relevantes sem presumir senioridade ou modalidade.",
+    )
+    include_unknown_date = st.checkbox(
+        "Incluir vagas sem data da fonte",
+        value=False,
+        disabled=recency == "any",
     )
     with st.expander("Portais de coleta", icon=":material/travel_explore:"):
         automatic_sources = st.multiselect(
@@ -354,15 +368,23 @@ if search:
             work_modes=tuple(modes),
             max_distance_km=search_radius,
             pcd_only=pcd_only,
+            include_unknown_metadata=include_unknown_metadata,
+            include_unknown_date=include_unknown_date,
         )
         with loading_status("Preparando e consultando as buscas..."):
             result = MultiSourceDiscovery(repository, PlaywrightBrowser()).collect(request, plugins)
-        grouped = defaultdict(lambda: {"found": 0, "failed": 0})
+        grouped = defaultdict(lambda: {"found": 0, "failed": 0, "raw": 0})
+        rejected: Counter[str] = Counter()
+        errors_by_source: dict[str, set[str]] = defaultdict(set)
         for item in result.sources:
             if item.collection:
                 grouped[item.source]["found"] += item.collection.found
+                grouped[item.source]["raw"] += item.collection.found + item.collection.filtered
+                rejected.update(dict(item.collection.rejection_counts))
             else:
                 grouped[item.source]["failed"] += 1
+                if item.error:
+                    errors_by_source[item.source].add(item.error)
         details = []
         external_links = []
         for source in request.sources:
@@ -370,7 +392,7 @@ if search:
                 external_links.append(source_label(source))
                 continue
             summary = grouped[source]
-            detail = f"{source_label(source)}: {summary['found']}"
+            detail = f"{source_label(source)}: {summary['found']}/{summary['raw']}"
             if summary["failed"]:
                 detail += f" ({summary['failed']} falha(s))"
             details.append(detail)
@@ -389,7 +411,14 @@ if search:
         )
         st.session_state["assisted_search_targets"] = result.assisted
 
-        message_parts = []
+        st.session_state["search_diagnostics"] = [
+            {"Fonte": source_label(source), "Coletadas": summary["raw"],
+             "Aprovadas": summary["found"], "Falhas": summary["failed"],
+             "Erro": " · ".join(sorted(errors_by_source[source]))}
+            for source, summary in grouped.items()
+        ]
+        st.session_state["search_rejections"] = dict(rejected)
+        message_parts = [f"{result.found + result.filtered} coletadas; {result.found} aprovadas"]
         if result.inserted > 0:
             message_parts.append(f"{result.inserted} novas encontradas")
         if result.filtered > 0:
@@ -505,9 +534,20 @@ if isinstance(active_search_request, SearchRequest):
     )
     results_panel.caption(f"Resultados da última busca: {scope}{match_note}.")
     results_panel.caption(
-        "Filtros de data e senioridade excluem anúncios sem informação verificável. "
+        "Nível, modalidade e data ausentes são exibidos como não informados. "
         "O status do anúncio deve ser confirmado no portal original."
     )
+    if not all_jobs:
+        results_panel.warning(
+            "Nenhuma vaga exibida. Consulte o diagnóstico para distinguir falhas de filtros."
+        )
+    with results_panel.expander("Diagnóstico da última busca"):
+        st.dataframe(st.session_state.get("search_diagnostics", []), hide_index=True)
+        reasons = st.session_state.get("search_rejections", {})
+        if reasons:
+            st.write("Descartes: " + " · ".join(
+                f"{reason}: {count}" for reason, count in reasons.items()
+            ))
     if results_panel.button(
         "Mostrar todas as vagas armazenadas",
         icon=":material/database:",
@@ -609,7 +649,7 @@ for job in all_jobs:
 
 if sort_mode == "Mais recentes":
     jobs.sort(
-        key=lambda item: publication_datetime(item.published_at)
+        key=lambda item: publication_datetime(item.published_at or item.updated_at)
         or datetime.min.replace(tzinfo=UTC),
         reverse=True,
     )
@@ -658,9 +698,14 @@ for job in jobs:
             "Empresa": safe_table_text(job.company),
             "Local": safe_table_text(job.location),
             "Fonte": source_label(job.source),
+            "Nível": detect_seniority(job),
+            "Modalidade": detect_work_mode(job),
             "Publicação": (
                 date.strftime("%d/%m/%Y")
-                if (date := publication_datetime(job.published_at)) else "Não informada"
+                if (date := publication_datetime(job.published_at)) else (
+                    "Atualizada " + update.strftime("%d/%m/%Y")
+                    if (update := publication_datetime(job.updated_at)) else "Não informada"
+                )
             ),
         }
     )
@@ -721,7 +766,9 @@ event = results_panel.dataframe(
         "Empresa": st.column_config.TextColumn("Empresa", width="medium"),
         "Local": st.column_config.TextColumn("Local", width="medium"),
         "Fonte": st.column_config.TextColumn("Fonte", width="small"),
-        "Publicação": st.column_config.TextColumn("Publicação", width="small"),
+        "Nível": st.column_config.TextColumn("Nível", width="small"),
+        "Modalidade": st.column_config.TextColumn("Modalidade", width="small"),
+        "Publicação": st.column_config.TextColumn("Data da fonte", width="medium"),
     },
 )
 selected_indices = event.selection.rows
