@@ -495,9 +495,10 @@ def _linkedin_url(request: SearchRequest, query: str) -> str:
 
 def _linkedin_assisted_url(request: SearchRequest, query: str) -> str:
     # O endereço de busca normal usa a sessão do navegador, não a API guest.
-    return _linkedin_url(request, query).replace(
+    url = _linkedin_url(request, query).replace(
         "/jobs-guest/jobs/api/seeMoreJobPostings/search", "/jobs/search/"
     )
+    return url + "&f_AL=true"
 
 
 def _weworkremotely_url(request: SearchRequest, query: str) -> str:

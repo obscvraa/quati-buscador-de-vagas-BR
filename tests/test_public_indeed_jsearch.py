@@ -72,16 +72,24 @@ def test_jsearch_public_results_and_key(monkeypatch):
     payload = {"data": [{
         "job_title": "Assistente Administrativo", "employer_name": "ACME",
         "job_apply_link": "https://www.linkedin.com/jobs/view/assistente-123",
+        "job_apply_is_direct": False,
+        "job_publisher": "LinkedIn",
+        "apply_options": [{"apply_link": "https://acme.gupy.io/job/123?utm_source=linkedin",
+                           "is_direct": True}],
         "job_location": "Itu, SP", "job_description": "Atividades administrativas",
         "job_posted_at_datetime_utc": "2026-12-01T00:00:00Z",
     }, {
         "job_title": "Assistente", "employer_name": "ACME",
         "job_apply_link": "https://unknown.example/job/1",
-        "apply_options": [{"apply_link": "https://www.glassdoor.com.br/job-listing/j?jl=2"}],
+        "job_publisher": "Glassdoor",
+        "apply_options": [{"apply_link": "https://jobs.lever.co/acme/12345678-1234-1234-1234-123456789abc",
+                           "is_direct": True}],
     }]}
     jobs = parse_jsearch(payload)
     assert len(jobs) == 2 and all(j.source == "jsearch" for j in jobs)
-    assert jobs[0].external_id == "linkedin:123"
+    assert jobs[0].url == "https://acme.gupy.io/job/123"
+    assert "LinkedIn" in jobs[0].description
+    assert "lever.co" in jobs[1].url
     original = httpx.Client
 
     def handler(request):
@@ -114,3 +122,43 @@ def test_jsearch_vault_migration(tmp_path):
     vault.save(config, "local-password")
     assert vault.load("local-password") == config
     assert b"fake-test-key" not in (tmp_path / "vault.enc").read_bytes()
+
+
+@pytest.mark.parametrize("url", [
+    "https://www.linkedin.com/jobs/view/123",
+    "https://www.glassdoor.com.br/job-listing/j?jl=123",
+    "https://acme.gupy.io/job/123?redirect=https://example.invalid",
+    "https://acme.gupy.io.evil.example/job/123",
+    "https://acme.gupy.io/",
+    "http://acme.gupy.io/job/123",
+])
+def test_jsearch_rejects_intermediaries_and_untrusted_links(url):
+    assert parse_jsearch({"data": [{
+        "job_title": "Assistente",
+        "employer_name": "Acme",
+        "job_apply_link": url,
+        "job_apply_is_direct": True,
+    }]}) == []
+
+
+def test_jsearch_requires_explicit_direct_and_deduplicates_tracking_links():
+    base = {
+        "job_title": "Assistente administrativo", "employer_name": "Acme",
+        "job_publisher": "LinkedIn",
+        "job_apply_link": "https://acme.gupy.io/job/123?utm_source=linkedin",
+    }
+    assert parse_jsearch({"data": [base]}) == []
+    jobs = parse_jsearch({"data": [
+        dict(base, job_apply_is_direct=True),
+        dict(base, job_publisher="Glassdoor", job_apply_is_direct=True,
+             job_apply_link="https://acme.gupy.io/job/123?utm_source=glassdoor"),
+    ]})
+    assert len(jobs) == 1 and jobs[0].url == "https://acme.gupy.io/job/123"
+
+
+def test_linkedin_easy_apply_remains_when_jsearch_selected():
+    r = SearchRequest("assistente", sources=("jsearch", "linkedin"), broad=True)
+    assert len(build_search_targets(r)) == 1
+    targets = build_assisted_search_targets(r)
+    assert len(targets) == 1
+    assert "f_AL=true" in targets[0].url

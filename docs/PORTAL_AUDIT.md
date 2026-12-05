@@ -125,7 +125,7 @@ até nova validação; o coletor não tenta descobrir identificadores ocultos.
 
 | Portal | Resultado da revisão |
 |---|---|
-| [LinkedIn](https://www.linkedin.com/jobs/) | Abre a pesquisa no navegador do usuário; não usa a API guest para coleta. |
+| [LinkedIn](https://www.linkedin.com/jobs/) | Abre a pesquisa de candidatura simplificada (f_AL=true) no navegador do usuário; não usa a API guest para coleta. |
 | [Indeed](https://br.indeed.com/) | Atualizado: coleta da página pública de busca permitida pelo robots.txt, com fallback manual em falhas. |
 | [We Work Remotely](https://weworkremotely.com/api-terms-and-guidelines) | A API restringe serviços de busca de vagas; autorização necessária para a coleta nesse escopo. |
 | [Jobbol](https://www.jobbol.com.br/) | O `robots.txt` aceita páginas de cargos, mas os [termos](https://www.jobbol.com.br/termos-uso) restringem reprodução e testes automatizados receberam HTTP 403. |
@@ -188,6 +188,7 @@ recusas, sem contornar restrições. Teste real: 64 ocorrências, 42 correspond�
 
 JSearch: API de agregação opcional, plano gratuito de 200 requisições mensais com limite
 rígido declarado pelo fornecedor. Uma consulta por cargo; chave cifrada, sem paginação.
-Só são aproveitados links validados de LinkedIn, Indeed e Glassdoor; cobertura depende
+Só são aproveitados links externos marcados como diretos pelo fornecedor, em páginas
+de vagas de ATS reconhecidos; a origem declarada é preservada. A cobertura depende
 do fornecedor e a autorização de cada portal não foi comprovada. Sem chave de teste,
 integração verificada apenas por testes simulados.

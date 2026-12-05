@@ -320,3 +320,18 @@ nos domínios de portais reconhecidos, não links genéricos de pesquisa.
 A coleta automática das fontes já autorizadas usa até três workers, um grupo por fonte,
 com consultas sequenciais dentro de cada grupo. Recusas HTTP 401/403/429 interrompem
 as variações automáticas daquela fonte; a busca não tenta contornar o bloqueio.
+
+## Candidatura direta
+
+Com a chave gratuita JSearch configurada, a busca automática considera os links marcados
+como diretos pelo fornecedor em job_apply_link e apply_options. São aceitas páginas
+específicas de vagas de Gupy, Greenhouse, Lever, Ashby, SmartRecruiters, Workday,
+Sólides, Recruitee e Workable; links de portais intermediários ou de destinos desconhecidos
+não entram por este conector. A coleta não segue redirecionamentos nem consulta esses
+destinos. Links equivalentes com parâmetros conhecidos de rastreamento são consolidados
+na tabela; quando houver o anúncio da fonte direta, este tem prioridade. A origem JSearch
+e o portal declarado são preservados. A disponibilidade da vaga não é verificada pelo link.
+
+LinkedIn permanece disponível como pesquisa assistida de candidatura simplificada,
+mesmo com JSearch ativo. O usuário faz a candidatura no navegador; nenhuma sessão
+é coletada ou manipulada pelo QUATI. Não há coleta direta de LinkedIn/Glassdoor.

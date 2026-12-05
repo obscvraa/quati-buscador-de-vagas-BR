@@ -67,6 +67,7 @@ def test_linkedin_builds_assisted_search_with_browser_session() -> None:
         "f_TPR": ["r604800"],
         "f_E": ["2,3"],
         "f_WT": ["3,2"],
+        "f_AL": ["true"],
     }
     assert urlsplit(targets[0].url).path == '/jobs/search/'
 

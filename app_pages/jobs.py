@@ -24,6 +24,7 @@ from quati.location import (
     brazilian_cities,
     canonical_brazilian_location,
 )
+from quati.plugins.jsearch import direct_application_url
 from quati.portals import (
     AUTOMATIC_PORTAL_IDS,
     PORTALS_BY_ID,
@@ -74,7 +75,7 @@ RECENCY_LABELS = {
     "30d": "Últimos 30 dias",
     "any": "Qualquer data",
 }
-SEARCH_FORM_VERSION = 13
+SEARCH_FORM_VERSION = 14
 FREE_SEARCH = "Busca livre"
 PROFILE_SEARCH = "Cargos do Perfil"
 LOADING_GIF = Path(__file__).parents[1] / "src" / "quati" / "assets" / "quati-loading.gif"
@@ -153,7 +154,6 @@ profile_automatic_sources = list(available_automatic_sources)
 # The remaining manual portals are opt-in rather than cluttering every search.
 profile_assisted_sources = [
     source for source in ("linkedin",) if source in profile_sources
-    and not source_configuration.jsearch_enabled
 ]
 st.session_state.setdefault("job_search_roles", profile_roles)
 st.session_state.setdefault("job_search_automatic_sources", profile_automatic_sources)
@@ -347,6 +347,8 @@ if assisted_targets:
         columns = st.columns(2)
         for index, target in enumerate(assisted_targets):
             label = target.label or "vagas"
+            if target.source == "linkedin":
+                label = "Candidatura simplificada · " + label
             columns[index % 2].link_button(
                 f"{source_label(target.source)} · {label}",
                 target.url,
@@ -657,7 +659,13 @@ else:
 # Identificadores distintos podem representar vagas distintas, mesmo com título igual.
 unique_jobs = {}
 for job in jobs:
-    unique_jobs.setdefault(job.url, job)
+    try:
+        key = direct_application_url(job.url)
+    except ValueError:
+        key = job.url
+    existing = unique_jobs.get(key)
+    if existing is None or (existing.source == "jsearch" and job.source != "jsearch"):
+        unique_jobs[key] = job
 jobs = list(unique_jobs.values())
 results_panel.caption(f"{len(jobs)} vagas exibidas de {len(all_jobs)} anúncios antes dos filtros.")
 rows = []

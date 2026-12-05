@@ -98,10 +98,11 @@ with st.container(border=True):
             st.error(str(exc))
 
 with st.container(border=True):
-    st.subheader("JSearch — LinkedIn, Indeed e Glassdoor")
+    st.subheader("JSearch — candidatura direta")
     st.write(
         "API de agregação opcional. Use exclusivamente o plano Free, sem cartão, "
-        "com limite de 200 requisições mensais. Não garante cobertura de todos os portais."
+        "com limite de 200 requisições mensais. Importa links diretos de ATS reconhecidos; "
+        "não garante cobertura de todos os portais."
     )
     st.caption(
         "A chave fica cifrada localmente. Somente o cargo pesquisado e a região Brasil "

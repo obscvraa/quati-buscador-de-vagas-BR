@@ -6,6 +6,10 @@ Todas as mudanças relevantes deste projeto são registradas aqui. O formato seg
 
 ## [Não publicado]
 
+- JSearch prioriza apenas links diretos declarados de ATS reconhecidos;
+- pesquisa assistida LinkedIn restrita à candidatura simplificada;
+- consolidação de links de ATS equivalentes na tabela, priorizando a fonte direta.
+
 - Indeed integrado à coleta automática pela página pública autorizada no robots.txt;
 - mensagens de correspondência por cargo e duplicidade separadas de filtros posteriores;
 - JSearch opcional com chave cifrada do plano gratuito, sem paginação.
