@@ -64,6 +64,8 @@ def test_registry_includes_new_automatic_sources() -> None:
     assert {
         "jobicy",
         "indeed",
+        "linkedin",
+        "glassdoor",
         "remoteok",
         "gupy",
         "vagas_com",
@@ -74,7 +76,7 @@ def test_registry_includes_new_automatic_sources() -> None:
         "empregando_brasil",
     }.issubset(plugins)
     assert {
-        "linkedin",
+        "linkedin_easy_apply",
         "jobbol",
         "programathor",
         "bne",

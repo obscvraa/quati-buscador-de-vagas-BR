@@ -157,7 +157,7 @@ def test_jsearch_requires_explicit_direct_and_deduplicates_tracking_links():
 
 
 def test_linkedin_easy_apply_remains_when_jsearch_selected():
-    r = SearchRequest("assistente", sources=("jsearch", "linkedin"), broad=True)
+    r = SearchRequest("assistente", sources=("jsearch", "linkedin_easy_apply"), broad=True)
     assert len(build_search_targets(r)) == 1
     targets = build_assisted_search_targets(r)
     assert len(targets) == 1

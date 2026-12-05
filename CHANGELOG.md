@@ -6,6 +6,10 @@ Todas as mudanças relevantes deste projeto são registradas aqui. O formato seg
 
 ## [Não publicado]
 
+- coleta automática das listagens públicas brasileiras de LinkedIn e Glassdoor;
+- atalho independente de candidatura simplificada LinkedIn;
+- reaproveitamento dos parsers e normalização de links de candidatura reconhecidos.
+
 - JSearch prioriza apenas links diretos declarados de ATS reconhecidos;
 - pesquisa assistida LinkedIn restrita à candidatura simplificada;
 - consolidação de links de ATS equivalentes na tabela, priorizando a fonte direta.

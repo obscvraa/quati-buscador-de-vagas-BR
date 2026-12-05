@@ -32,6 +32,8 @@ SUPPORTED_DISCOVERY_SOURCES = (
     "adzuna",
     "jsearch",
     "indeed",
+    "linkedin",
+    "glassdoor",
     "empregos",
     "empregando_brasil",
     "solides",
@@ -54,7 +56,7 @@ SUPPORTED_DISCOVERY_SOURCES = (
 )
 SUPPORTED_PARTIAL_SOURCES: tuple[str, ...] = ()
 SUPPORTED_ASSISTED_SOURCES = (
-    "linkedin",
+    "linkedin_easy_apply",
     "weworkremotely",
     "jobbol",
     "programathor",
@@ -199,6 +201,8 @@ def build_search_targets(request: SearchRequest) -> tuple[SearchTarget, ...]:
     builders = {
         "adzuna": _adzuna_url,
         "indeed": _indeed_url,
+        "linkedin": _linkedin_public_url,
+        "glassdoor": _glassdoor_public_url,
         "empregos": _empregos_url,
         "empregando_brasil": _empregando_brasil_url,
         "solides": _solides_url,
@@ -243,7 +247,7 @@ def build_search_targets(request: SearchRequest) -> tuple[SearchTarget, ...]:
 
 def build_assisted_search_targets(request: SearchRequest) -> tuple[SearchTarget, ...]:
     builders = {
-        "linkedin": _linkedin_assisted_url,
+        "linkedin_easy_apply": _linkedin_assisted_url,
         "weworkremotely": _weworkremotely_url,
         "jobbol": _jobbol_url,
         "programathor": _programathor_url,
@@ -322,8 +326,10 @@ class MultiSourceDiscovery:
                     )
                     results.append(SourceDiscoveryResult(target.source, target.url, collection))
                 except (RuntimeError, ValueError) as exc:
-                    if target in automatic_targets and any(
-                        code in str(exc) for code in ("HTTP 403", "HTTP 429", "HTTP 401")
+                    if target in automatic_targets and (
+                        target.source in {"linkedin", "glassdoor"} or any(
+                            code in str(exc) for code in ("HTTP 403", "HTTP 429", "HTTP 401")
+                        )
                     ):
                         unavailable = True
                     if target.source != "adzuna":
@@ -343,6 +349,8 @@ class MultiSourceDiscovery:
                                 ) or str(exc) in {
                                     "Busca Indeed não permitida pelo robots.txt.",
                                     "Indeed temporariamente indisponível após recusa de acesso.",
+                                    "Fonte temporariamente indisponível após recusa de acesso.",
+                                    "Listagem pública sem anúncios reconhecidos.",
                                 } else "A fonte recusou ou não expôs resultados públicos."
                             ),
                         )
@@ -490,15 +498,25 @@ def _linkedin_url(request: SearchRequest, query: str) -> str:
         parameters.append(
             ("f_WT", ",".join(_LINKEDIN_WORK_MODE_CODES[mode] for mode in selected_modes))
         )
-    return f"{portal_endpoint('linkedin', 'search_url')}?{urlencode(parameters)}"
+    return f"{portal_endpoint('linkedin_easy_apply', 'search_url')}?{urlencode(parameters)}"
+
+
+def _linkedin_public_url(request: SearchRequest, query: str) -> str:
+    del request
+    return portal_endpoint("linkedin", "search_url").rstrip("/") + "/" + _slug(query) + "-vagas"
+
+
+def _glassdoor_public_url(request: SearchRequest, query: str) -> str:
+    del request
+    slug = _slug(query)
+    return (
+        portal_endpoint("glassdoor", "search_url").rstrip("/")
+        + f"/{slug}-vagas-SRCH_KO0,{len(slug)}.htm"
+    )
 
 
 def _linkedin_assisted_url(request: SearchRequest, query: str) -> str:
-    # O endereço de busca normal usa a sessão do navegador, não a API guest.
-    url = _linkedin_url(request, query).replace(
-        "/jobs-guest/jobs/api/seeMoreJobPostings/search", "/jobs/search/"
-    )
-    return url + "&f_AL=true"
+    return _linkedin_url(request, query) + "&f_AL=true"
 
 
 def _weworkremotely_url(request: SearchRequest, query: str) -> str:

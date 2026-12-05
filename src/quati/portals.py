@@ -69,7 +69,12 @@ JOB_PORTALS = (
         "linkedin",
         "LinkedIn",
         portal_endpoint("linkedin", "access_url"),
-        "assisted",
+        "automatic",
+        "Listagem pública brasileira, sem conta ou cookies pessoais.",
+    ),
+    JobPortal(
+        "linkedin_easy_apply", "LinkedIn — candidatura simplificada",
+        portal_endpoint("linkedin_easy_apply", "access_url"), "assisted",
         "Candidatura simplificada no navegador, com a sessão do usuário quando disponível.",
     ),
     JobPortal(
@@ -216,8 +221,8 @@ JOB_PORTALS = (
         "glassdoor",
         "Glassdoor",
         portal_endpoint("glassdoor", "access_url"),
-        "external",
-        "A pesquisa abre no navegador porque o portal restringe a coleta automática.",
+        "automatic",
+        "Listagem pública brasileira, sem conta ou cookies pessoais.",
     ),
     JobPortal(
         "inhire",
@@ -418,6 +423,8 @@ DEFAULT_PORTAL_IDS = (
     "empregando_brasil",
     "gupy",
     "linkedin",
+    "linkedin_easy_apply",
+    "glassdoor",
     "indeed",
     "mindsight",
     "latojobs",

@@ -192,3 +192,20 @@ Só são aproveitados links externos marcados como diretos pelo fornecedor, em p
 de vagas de ATS reconhecidos; a origem declarada é preservada. A cobertura depende
 do fornecedor e a autorização de cada portal não foi comprovada. Sem chave de teste,
 integração verificada apenas por testes simulados.
+
+## Atualização: listagens públicas de LinkedIn e Glassdoor
+
+O catálogo passa a incluir LinkedIn e Glassdoor como fontes automáticas, consultando
+as páginas brasileiras de listagem HTML. Não se usa a API guest, GraphQL privado,
+sessões autenticadas, proxies ou redirecionamentos. Um GET por variação, intervalo
+mínimo de três segundos por fonte, timeout de 15 segundos e limite de 8 MiB.
+Uma recusa ou página não reconhecida interrompe as consultas dessa fonte.
+O atalho independente linkedin_easy_apply permanece manual.
+
+Teste real de assistente administrativo: quatro consultas por fonte, 240 ocorrências
+LinkedIn e 120 Glassdoor; 134 e 13 correspondências respectivamente, resultando em
+85 e 9 IDs únicos. Nenhum cartão observado expôs link direto de ATS reconhecido,
+portanto foram preservados os links dos anúncios nos portais. A coleta não confirma
+individualmente se os anúncios seguem abertos. Nenhuma autorização formal de
+extração dos portais foi obtida; a possibilidade técnica não implica autorização.
+A coleta automatizada está sujeita a alterações ou recusas dos serviços.

@@ -49,7 +49,7 @@ def test_linkedin_builds_assisted_search_with_browser_session() -> None:
     request = SearchRequest(
         "Windows",
         "Sorocaba, SP",
-        sources=("linkedin",),
+        sources=("linkedin_easy_apply",),
         roles=("Analista de suporte", "Analista de segurança"),
         levels=("Júnior", "Pleno"),
         work_modes=("Híbrido", "Remoto"),

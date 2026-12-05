@@ -75,7 +75,7 @@ RECENCY_LABELS = {
     "30d": "Últimos 30 dias",
     "any": "Qualquer data",
 }
-SEARCH_FORM_VERSION = 14
+SEARCH_FORM_VERSION = 15
 FREE_SEARCH = "Busca livre"
 PROFILE_SEARCH = "Cargos do Perfil"
 LOADING_GIF = Path(__file__).parents[1] / "src" / "quati" / "assets" / "quati-loading.gif"
@@ -143,6 +143,7 @@ available_automatic_sources = [
         "empregando_brasil",
         "gupy",
         "linkedin",
+        "glassdoor",
         "indeed",
         "vagas_com",
         "mindsight",
@@ -153,7 +154,7 @@ available_automatic_sources = [
 profile_automatic_sources = list(available_automatic_sources)
 # The remaining manual portals are opt-in rather than cluttering every search.
 profile_assisted_sources = [
-    source for source in ("linkedin",) if source in profile_sources
+    source for source in ("linkedin_easy_apply",) if source in profile_sources
 ]
 st.session_state.setdefault("job_search_roles", profile_roles)
 st.session_state.setdefault("job_search_automatic_sources", profile_automatic_sources)
@@ -347,8 +348,6 @@ if assisted_targets:
         columns = st.columns(2)
         for index, target in enumerate(assisted_targets):
             label = target.label or "vagas"
-            if target.source == "linkedin":
-                label = "Candidatura simplificada · " + label
             columns[index % 2].link_button(
                 f"{source_label(target.source)} · {label}",
                 target.url,

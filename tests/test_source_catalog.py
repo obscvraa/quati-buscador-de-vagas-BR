@@ -14,7 +14,7 @@ def test_default_catalog_contains_public_portals_and_companies() -> None:
     catalog = load_source_catalog()
 
     assert catalog.path.name == "job_sources.yml"
-    assert portal_endpoint("linkedin", "search_url") == "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
+    assert portal_endpoint("linkedin", "search_url") == "https://br.linkedin.com/jobs/"
     assert {company.id for company in catalog.companies} == {
         "honda",
         "teltecsolutions",

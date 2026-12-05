@@ -332,6 +332,7 @@ destinos. Links equivalentes com parâmetros conhecidos de rastreamento são con
 na tabela; quando houver o anúncio da fonte direta, este tem prioridade. A origem JSearch
 e o portal declarado são preservados. A disponibilidade da vaga não é verificada pelo link.
 
-LinkedIn permanece disponível como pesquisa assistida de candidatura simplificada,
+LinkedIn permanece também disponível como pesquisa assistida de candidatura simplificada,
 mesmo com JSearch ativo. O usuário faz a candidatura no navegador; nenhuma sessão
-é coletada ou manipulada pelo QUATI. Não há coleta direta de LinkedIn/Glassdoor.
+é coletada ou manipulada pelo QUATI. A listagem pública de LinkedIn/Glassdoor também é consultada por conectores automáticos.
+O atalho de candidatura simplificada é uma fonte assistida separada.

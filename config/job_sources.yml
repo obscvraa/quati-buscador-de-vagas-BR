@@ -26,7 +26,10 @@ portals:
     search_url: https://candidates.mcp.api.gupy.io/mcp
   linkedin:
     access_url: https://www.linkedin.com/jobs/
-    search_url: https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search
+    search_url: https://br.linkedin.com/jobs/
+  linkedin_easy_apply:
+    access_url: https://www.linkedin.com/jobs/
+    search_url: https://www.linkedin.com/jobs/search/
   indeed:
     access_url: https://br.indeed.com/
     search_url: https://br.indeed.com/jobs
@@ -80,6 +83,7 @@ portals:
     access_url: https://www.infojobs.com.br/
   glassdoor:
     access_url: https://www.glassdoor.com.br/Job/index.htm
+    search_url: https://www.glassdoor.com.br/Vaga/
   inhire:
     access_url: https://www.inhire.com.br/produto
   greenhouse:

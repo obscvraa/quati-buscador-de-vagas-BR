@@ -18,6 +18,7 @@ from .indeed_public import IndeedPublicPlugin
 from .inhire import InHirePlugin
 from .jobicy import JobicyPlugin
 from .jsearch import JSearchPlugin
+from .public_job_boards import GlassdoorPublicPlugin, LinkedInPublicPlugin
 from .remotar import RemotarPlugin
 from .remoteok import RemoteOKPlugin
 from .remotive import RemotivePlugin
@@ -40,6 +41,8 @@ def build_plugins(
         AdzunaPlugin(configuration.adzuna_app_id, configuration.adzuna_app_key),
         InHirePlugin(),
         IndeedPublicPlugin(),
+        LinkedInPublicPlugin(),
+        GlassdoorPublicPlugin(),
         JobicyPlugin(),
         RemoteOKPlugin(),
         RemotivePlugin(),
