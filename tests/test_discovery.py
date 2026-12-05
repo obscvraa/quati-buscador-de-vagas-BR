@@ -271,8 +271,8 @@ def test_solides_builds_automatic_public_search_url() -> None:
     target = build_search_targets(request)[0]
     query = parse_qs(urlsplit(target.url).query)
 
-    assert urlsplit(target.url).path == "/jobs/v3/portal-vacancies-new"
-    assert query == {"title": ["cozinha industrial"], "take": ["10"], "page": ["1"]}
+    assert urlsplit(target.url).path == "/api/vacancies"
+    assert query == {"title": ["cozinha industrial"], "take": ["14"], "page": ["1"]}
     assert build_assisted_search_targets(request) == ()
 
 

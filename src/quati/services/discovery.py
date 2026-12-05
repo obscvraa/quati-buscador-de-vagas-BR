@@ -37,6 +37,7 @@ SUPPORTED_DISCOVERY_SOURCES = (
     "jobicy",
     "remoteok",
     "remotive",
+    "remotar",
     "himalayas",
     "mindsight",
     "latojobs",
@@ -216,6 +217,8 @@ def build_search_targets(request: SearchRequest) -> tuple[SearchTarget, ...]:
         targets += (SearchTarget(
             "remoteok", portal_endpoint("remoteok", "search_url"), apply_text_filter=True
         ),)
+    if "remotar" in request.sources:
+        targets += (SearchTarget("remotar", portal_endpoint("remotar", "search_url")),)
     if "remotive" in request.sources:
         targets += (SearchTarget("remotive", portal_endpoint("remotive", "search_url")),)
     if "himalayas" in request.sources:
@@ -422,7 +425,7 @@ def _bne_url(request: SearchRequest, query: str) -> str:
 
 def _solides_url(request: SearchRequest, query: str) -> str:
     del request
-    parameters = [("title", query), ("take", "10"), ("page", "1")]
+    parameters = [("title", query), ("take", "14"), ("page", "1"), ("locations", "")]
     return f"{portal_endpoint('solides', 'search_url')}?{urlencode(parameters)}"
 
 

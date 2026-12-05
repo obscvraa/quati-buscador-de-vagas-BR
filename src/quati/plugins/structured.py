@@ -226,6 +226,17 @@ class SolidesPlugin(PublicStructuredPlugin):
     def prepare_entry_url(self, entry_url: str) -> str:
         safe_url = validate_public_https_url(entry_url, self.allowed_hosts)
         parsed = urlsplit(safe_url)
+        if parsed.hostname == "vagas.solides.com.br" and parsed.path == "/api/vacancies":
+            pairs = parse_qsl(parsed.query, keep_blank_values=True)
+            params = dict(pairs)
+            if (
+                len(params) != len(pairs) or set(params) - {"title", "take", "page", "locations"}
+                or not params.get("title", "").strip() or len(params["title"]) > 300
+                or params.get("take") != "14" or params.get("locations", "")
+                or params.get("page", "1") != "1"
+            ):
+                raise ValueError("Use a consulta pública configurada da Sólides.")
+            return safe_url
         if parsed.hostname == "apigw.solides.com.br":
             if parsed.path.rstrip("/") != "/jobs/v3/portal-vacancies-new":
                 raise ValueError("Use somente a busca pública de vagas da Sólides.")
@@ -251,6 +262,27 @@ class SolidesPlugin(PublicStructuredPlugin):
 
     def collect(self, browser: Browser, entry_url: str) -> list[JobInput]:
         safe_url = self.prepare_entry_url(entry_url)
+        if urlsplit(safe_url).path == "/api/vacancies":
+            from time import sleep
+
+            jobs: dict[str, JobInput] = {}
+            for page in range(1, self.max_pages + 1):
+                if page > 1:
+                    sleep(1)
+                parsed = urlsplit(safe_url)
+                params = dict(parse_qsl(parsed.query, keep_blank_values=True))
+                params["page"] = str(page)
+                payload = browser.fetch_json(
+                    urlunsplit(parsed._replace(query=urlencode(params))),
+                    allowed_hosts=self.allowed_hosts,
+                )
+                if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+                    raise ValueError("Resposta pública Sólides inválida.")
+                batch, total = self.parse_portal_payload(payload)
+                jobs.update((job.external_id, job) for job in batch)
+                if page >= total or not payload["data"]:
+                    break
+            return list(jobs.values())
         if urlsplit(safe_url).hostname == "apigw.solides.com.br":
             jobs: dict[str, JobInput] = {}
             for page_number in range(1, self.max_pages + 1):
@@ -286,6 +318,23 @@ class SolidesPlugin(PublicStructuredPlugin):
             )
             for job in jobs
         ]
+
+    def parse_portal_payload(self, payload: dict) -> tuple[list[JobInput], int]:
+        rows = []
+        for item in payload["data"]:
+            if not isinstance(item, dict) or item.get("isHiddenJob") or item.get("isDisabled"):
+                continue
+            if item.get("receivingResume") is False:
+                continue
+            job_id = str(item.get("id") or "")
+            # Numeric IDs have a canonical public portal URL. Other IDs require a valid link.
+            if job_id.isdigit():
+                item = dict(item, redirectLink=f"https://vagas.solides.com.br/vaga/{job_id}")
+            rows.append(item)
+        return self.parse_payload({
+            "success": True,
+            "data": {"data": rows, "totalPages": payload.get("totalPages", 1)},
+        })
 
     def parse_payload(self, payload: object) -> tuple[list[JobInput], int]:
         if not isinstance(payload, dict) or payload.get("success") is not True:

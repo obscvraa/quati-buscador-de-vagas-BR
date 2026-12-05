@@ -6,6 +6,10 @@ Todas as mudanças relevantes deste projeto são registradas aqui. O formato seg
 
 ## [Não publicado]
 
+- integração do MCP oficial Gupy e listagem pública alternativa;
+- recuperação do conector Sólides pelo endpoint público do portal;
+- novo conector Remotar e revisão de seis repositórios externos (cinco acessíveis);
+
 - busca ampla por cargos, com abreviações, flexões e menções na descrição;
 - filtros posteriores à coleta, sem mínimo obrigatório de compatibilidade;
 - ordenação por relevância e identificação de correspondência no título ou descrição.

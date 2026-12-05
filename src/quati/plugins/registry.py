@@ -12,15 +12,16 @@ from .ats import (
     WorkablePublicPlugin,
 )
 from .base import JobPlugin
+from .gupy_mcp import GupyMCPPlugin
 from .himalayas import HimalayasPlugin
 from .inhire import InHirePlugin
 from .jobicy import JobicyPlugin
+from .remotar import RemotarPlugin
 from .remoteok import RemoteOKPlugin
 from .remotive import RemotivePlugin
 from .structured import (
     EmpregandoBrasilPlugin,
     EmpregosPlugin,
-    GupyPlugin,
     LatoJobsPlugin,
     MindsightPlugin,
     SolidesPlugin,
@@ -39,6 +40,7 @@ def build_plugins(
         JobicyPlugin(),
         RemoteOKPlugin(),
         RemotivePlugin(),
+        RemotarPlugin(),
         HimalayasPlugin(),
         GreenhouseAPIPlugin(),
         LeverAPIPlugin(),
@@ -52,7 +54,7 @@ def build_plugins(
         SolidesPlugin(),
         MindsightPlugin(),
         LatoJobsPlugin(),
-        GupyPlugin(),
+        GupyMCPPlugin(),
         VagasComPlugin(),
     ]
     return {plugin.name: plugin for plugin in plugins}

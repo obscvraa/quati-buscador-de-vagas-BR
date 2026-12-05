@@ -20,7 +20,7 @@ portals:
     access_url: https://weworkremotely.com/remote-jobs
   gupy:
     access_url: https://portal.gupy.io/job-search/
-    search_url: https://employability-portal.gupy.io/api/v1/jobs
+    search_url: https://candidates.mcp.api.gupy.io/mcp
   linkedin:
     access_url: https://www.linkedin.com/jobs/
     search_url: https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search
@@ -55,7 +55,7 @@ portals:
     search_url: https://empregandobrasil.com.br/buscar/
   solides:
     access_url: https://vagas.solides.com.br/vagas
-    search_url: https://apigw.solides.com.br/jobs/v3/portal-vacancies-new
+    search_url: https://vagas.solides.com.br/api/vacancies
   burh:
     access_url: https://burh.com.br/
   99jobs:
@@ -111,6 +111,7 @@ portals:
     access_url: https://br.jooble.org/
   remotar:
     access_url: https://remotar.com.br/
+    search_url: https://api.remotar.com.br/jobs
   quickin:
     access_url: https://quickin.io/
   abler:

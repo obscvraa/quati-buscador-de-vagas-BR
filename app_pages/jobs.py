@@ -71,7 +71,7 @@ RECENCY_LABELS = {
     "30d": "Últimos 30 dias",
     "any": "Qualquer data",
 }
-SEARCH_FORM_VERSION = 11
+SEARCH_FORM_VERSION = 12
 FREE_SEARCH = "Busca livre"
 PROFILE_SEARCH = "Cargos do Perfil"
 LOADING_GIF = Path(__file__).parents[1] / "src" / "quati" / "assets" / "quati-loading.gif"
@@ -130,6 +130,7 @@ available_automatic_sources = [
         "jobicy",
         "remoteok",
         "remotive",
+        "remotar",
         "himalayas",
         "solides",
         "empregos",

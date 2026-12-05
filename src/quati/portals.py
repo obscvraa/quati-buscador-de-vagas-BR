@@ -58,7 +58,7 @@ JOB_PORTALS = (
         "Gupy",
         portal_endpoint("gupy", "access_url"),
         "automatic",
-        "O app pesquisa vagas públicas e quadros de empresas diretamente na Gupy.",
+        "Pesquisa pública pelo MCP oficial de candidatos e quadros de empresas.",
     ),
     JobPortal(
         "linkedin",
@@ -338,8 +338,8 @@ JOB_PORTALS = (
         "remotar",
         "Remotar",
         portal_endpoint("remotar", "access_url"),
-        "external",
-        "Portal remoto catalogado para revisão de integração.",
+        "automatic",
+        "Listagem pública brasileira de vagas remotas e híbridas.",
     ),
     JobPortal(
         "quickin",
