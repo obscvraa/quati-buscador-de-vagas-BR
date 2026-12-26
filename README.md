@@ -310,3 +310,15 @@ Revisão de coletores externos: [escopo, riscos e decisões](docs/EXTERNAL_COLLE
 
 O QUATI também aceita arquivos locais no formato JobSpy (CSV, JSON e JSONL) e HTML salvo
 de LinkedIn/Indeed, sem executar a biblioteca ou acessar sessões autenticadas.
+
+## Busca complementar por catálogo de empresas
+
+A fonte automática **Quem Contrata Ciber — catálogo de empresas** consulta os arquivos
+públicos `dados/empresas.json` e `dados/vagas.json` do projeto comunitário
+[Quem Contrata Ciber](https://github.com/marianabsctba/Quem_Contrata_Ciber) via API pública
+do GitHub, sem chave ou execução do robô externo. A atualização do projeto é diária;
+o QUATI reutiliza uma consulta por 30 minutos e ignora leituras com mais de sete dias.
+A pesquisa geral nos portais e nas empresas nativas permanece independente. O catálogo
+passa pelos mesmos filtros e resultados, com links de candidatura nos ATS e deduplicação
+por anúncio reconhecido. As datas de leitura não são datas de publicação; o catálogo
+não garante que cada vaga ainda esteja aberta e tem foco em cibersegurança.

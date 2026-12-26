@@ -33,6 +33,11 @@ class JobPortal:
 
 JOB_PORTALS = (
     JobPortal(
+        "quem_contrata_ciber", "Quem Contrata Ciber — catálogo de empresas",
+        portal_endpoint("quem_contrata_ciber", "access_url"), "automatic",
+        "Lista comunitária de empresas e vagas públicas, atualizada pelo projeto diariamente.",
+    ),
+    JobPortal(
         "jsearch", "JSearch — candidatura direta",
         portal_endpoint("jsearch", "access_url"), "automatic",
         "API opcional; importa somente links diretos de sistemas de recrutamento reconhecidos.",
@@ -417,6 +422,7 @@ SEARCHABLE_PORTAL_IDS = tuple(
     portal.id for portal in JOB_PORTALS if portal.search_mode != "external"
 )
 DEFAULT_PORTAL_IDS = (
+    "quem_contrata_ciber",
     "adzuna",
     "inhire",
     "empregos",

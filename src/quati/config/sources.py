@@ -16,6 +16,7 @@ _MAX_CONFIG_BYTES = 128 * 1024
 _MAX_COMPANIES = 50
 _ID_RE = re.compile(r"^[a-z0-9_]{1,40}$")
 _PORTAL_HOSTS: dict[str, tuple[str, ...]] = {
+    "quem_contrata_ciber": ("github.com", "api.github.com"),
     "jobicy": ("jobicy.com",),
     "jsearch": ("openwebninja.com",),
     "remoteok": ("remoteok.com",),

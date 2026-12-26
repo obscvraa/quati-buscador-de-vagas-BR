@@ -29,6 +29,7 @@ from quati.storage import SQLiteJobRepository
 from .collector import CollectionResult, JobCollector
 
 SUPPORTED_DISCOVERY_SOURCES = (
+    "quem_contrata_ciber",
     "adzuna",
     "jsearch",
     "indeed",
@@ -217,6 +218,11 @@ def build_search_targets(request: SearchRequest) -> tuple[SearchTarget, ...]:
         if source in builders
         for query in request.queries_for(source)
     )
+    if "quem_contrata_ciber" in request.sources:
+        targets += (SearchTarget(
+            "quem_contrata_ciber", portal_endpoint("quem_contrata_ciber", "search_url"),
+            label="Catálogo de empresas", apply_text_filter=True,
+        ),)
     if "jsearch" in request.sources:
         terms = request.roles or (request.keywords,)
         targets += tuple(
@@ -351,6 +357,8 @@ class MultiSourceDiscovery:
                                     "Indeed temporariamente indisponível após recusa de acesso.",
                                     "Fonte temporariamente indisponível após recusa de acesso.",
                                     "Listagem pública sem anúncios reconhecidos.",
+                                    "Catálogo de empresas desatualizado.",
+                                    "Catálogo de empresas temporariamente indisponível.",
                                 } else "A fonte recusou ou não expôs resultados públicos."
                             ),
                         )
@@ -638,7 +646,9 @@ def job_matches_search_terms(job: JobInput | JobRecord, request: SearchRequest) 
         return bool(job_role_match(job, request.roles or (request.keywords,)))
     title = normalized_key(job.title)
     text = normalized_key(f"{job.title} {job.description[:8_000]}")
-    remote = job.source in {"jobicy", "remoteok", "remotive", "himalayas"}
+    remote = job.source in {
+        "jobicy", "remoteok", "remotive", "himalayas", "quem_contrata_ciber",
+    }
     role_matches = not request.roles or any(
         _query_similarity(role, title) >= 0.6 or _query_similarity(role, text) >= 0.75
         for original in request.roles
@@ -731,7 +741,9 @@ def job_role_match(job: JobInput | JobRecord, roles: tuple[str, ...]) -> str:
     queries = []
     for role in roles:
         queries.append(_role_tokens(role))
-        if job.source in {"jobicy", "remoteok", "remotive", "himalayas"}:
+        if job.source in {
+            "jobicy", "remoteok", "remotive", "himalayas", "quem_contrata_ciber",
+        }:
             queries.append(_role_tokens(_remote_query(role)))
     if any(_near_phrase(query, title) for query in queries):
         return "Título"

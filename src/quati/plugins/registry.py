@@ -12,6 +12,7 @@ from .ats import (
     WorkablePublicPlugin,
 )
 from .base import JobPlugin
+from .ciber_catalog import CiberCatalogPlugin
 from .gupy_mcp import GupyMCPPlugin
 from .himalayas import HimalayasPlugin
 from .indeed_public import IndeedPublicPlugin
@@ -39,6 +40,7 @@ def build_plugins(
     configuration = source_configuration or JobSourceConfiguration()
     plugins: list[JobPlugin] = [
         AdzunaPlugin(configuration.adzuna_app_id, configuration.adzuna_app_key),
+        CiberCatalogPlugin(),
         InHirePlugin(),
         IndeedPublicPlugin(),
         LinkedInPublicPlugin(),

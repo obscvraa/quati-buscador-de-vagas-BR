@@ -19,6 +19,7 @@ from quati.domain.job import (
     safe_table_text,
     utc_now,
 )
+from quati.domain.job_links import job_link_identity
 from quati.location import (
     BRAZILIAN_STATES,
     brazilian_cities,
@@ -75,7 +76,7 @@ RECENCY_LABELS = {
     "30d": "Últimos 30 dias",
     "any": "Qualquer data",
 }
-SEARCH_FORM_VERSION = 15
+SEARCH_FORM_VERSION = 16
 FREE_SEARCH = "Busca livre"
 PROFILE_SEARCH = "Cargos do Perfil"
 LOADING_GIF = Path(__file__).parents[1] / "src" / "quati" / "assets" / "quati-loading.gif"
@@ -133,6 +134,7 @@ available_automatic_sources = [
     in {
         "adzuna",
         "jsearch",
+        "quem_contrata_ciber",
         "jobicy",
         "remoteok",
         "remotive",
@@ -160,7 +162,13 @@ st.session_state.setdefault("job_search_roles", profile_roles)
 st.session_state.setdefault("job_search_automatic_sources", profile_automatic_sources)
 st.session_state.setdefault("job_search_assisted_sources", profile_assisted_sources)
 legacy_keywords = profile.skills[:300] if profile else ""
-if st.session_state.get("job_search_form_version", 1) < SEARCH_FORM_VERSION:
+previous_form_version = st.session_state.get("job_search_form_version", 1)
+if previous_form_version == 15:
+    selected = st.session_state["job_search_automatic_sources"]
+    if "quem_contrata_ciber" not in selected:
+        st.session_state["job_search_automatic_sources"] = [*selected, "quem_contrata_ciber"]
+    st.session_state["job_search_form_version"] = SEARCH_FORM_VERSION
+elif previous_form_version < SEARCH_FORM_VERSION:
     if st.session_state.get("job_search_keywords", "") == legacy_keywords:
         st.session_state["job_search_keywords"] = ""
     st.session_state["job_search_form_version"] = SEARCH_FORM_VERSION
@@ -657,13 +665,14 @@ else:
 
 # Identificadores distintos podem representar vagas distintas, mesmo com título igual.
 unique_jobs = {}
+aggregators = {"jsearch", "quem_contrata_ciber"}
 for job in jobs:
     try:
-        key = direct_application_url(job.url)
+        key = job_link_identity(job.url) or direct_application_url(job.url)
     except ValueError:
         key = job.url
     existing = unique_jobs.get(key)
-    if existing is None or (existing.source == "jsearch" and job.source != "jsearch"):
+    if existing is None or (existing.source in aggregators and job.source not in aggregators):
         unique_jobs[key] = job
 jobs = list(unique_jobs.values())
 results_panel.caption(f"{len(jobs)} vagas exibidas de {len(all_jobs)} anúncios antes dos filtros.")
